@@ -1,0 +1,17 @@
+.toon-frame{position:relative;display:block;overflow:hidden}
+.toon{display:block;width:100%;height:auto;overflow:visible}
+.toon-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.toon-eyes{transform-box:fill-box;transform-origin:center}
+.toon-bat{transform-origin:214px 176px}
+@media(prefers-reduced-motion:no-preference){
+.toon-idle .toon-body{animation:toon-bob 1.8s ease-in-out infinite}
+.toon-cheer .toon-body{animation:toon-jump 1.1s ease-in-out infinite}
+.toon-out .toon-body{animation:toon-slump .7s ease-out both}
+.toon-idle .toon-bat,.toon-cheer .toon-bat{animation:toon-sway 1.8s ease-in-out infinite}
+.toon-idle .toon-eyes,.toon-cheer .toon-eyes{animation:toon-blink 3.6s infinite}
+}
+@keyframes toon-bob{50%{transform:translateY(-5px)}}
+@keyframes toon-jump{30%{transform:translateY(-24px) rotate(-3deg)}60%{transform:none}80%{transform:translateY(-8px)}}
+@keyframes toon-slump{from{transform:translateY(-6px)}to{transform:translateY(9px)}}
+@keyframes toon-sway{50%{transform:rotate(-9deg)}}
+@keyframes toon-blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}

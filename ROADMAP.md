@@ -28,6 +28,15 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [ ] Whole match on one phone screen
 - [ ] Same animations in SA20, with fewer interruptions
 
+## New look (see DESIGN.md)
+- [x] Look agreed, with mockups of the match, card and home screens
+- [x] Cartoon version of all 160 legends (`cricket/avatars.js`)
+- [ ] Match screen in the new look (step 3 session)
+- [ ] Draft with flipping player cards
+- [ ] Home screen
+- [ ] Our own copies of player photos, with credits, and the Cartoon/Photos switch
+- [ ] SA20 in the new look
+
 ## 4. A feel for each format
 - [ ] T20: powerplay and death-over calls
 - [ ] ODI: building an innings
