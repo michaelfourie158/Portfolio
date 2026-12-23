@@ -154,3 +154,4 @@ body.drafting>main.wrap{width:auto;max-width:none;margin:0;padding:0}
 @keyframes dx-front{from{transform:rotateY(-180deg)}to{transform:none}}
 @keyframes dx-back{from{transform:none}to{transform:rotateY(180deg)}}
 @keyframes dx-pop{from{transform:scale(0) rotate(-20deg)}70%{transform:scale(1.25)}to{transform:none}}
+.dx-art:not(:has(.toon-photo)) .dx-credit{display:none}
