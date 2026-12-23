@@ -82,6 +82,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
+- [ ] Set up a free Supabase database through its Claude connector, for the next features that need one (Michael's idea, 23 December)
 - [ ] Optional sign-up that saves progress and trophies across devices
 - [ ] Move saves already on the device into a new account
 - [ ] Privacy page, and a way to delete your account
@@ -130,7 +131,8 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 
 ### Accounts and career mode
 - Saves are in the browser only: `cricket-<t20|odi|tests>-save-v1`, `cricket-trophies` and SA20's own keys. Accounts should import them.
-- Cloudflare already has a database (`SA20_DB`), so accounts can probably use the same setup.
+- Michael suggests a free Supabase project for the next database features. Its built-in sign-in suits accounts, which Cloudflare's database (`SA20_DB`) doesn't have. Leave the leaderboard and analytics on Cloudflare, where they work.
+- Before choosing, check the current free limits. As far as we know, free Supabase projects pause after about a week without use, so the games must keep working when it is unreachable. Turn on row level security for every table, and update `/cricket/privacy/`.
 - Leaning towards running a team over several seasons, because the draft and tactics already work that way. Michael decides.
 
 ### Checking work
