@@ -27,7 +27,9 @@ function browser(kind, seed = 1, saved = null) {
   const handlers = {};
   const key = `cricket-${kind}-save-v1`;
   const store = new Map(saved ? [[key, JSON.stringify(saved)]] : []);
+  const dialogs = [];
   const app = {
+    append: (node) => dialogs.push(node),
     innerHTML: "",
     querySelector: () => null,
     addEventListener: (type, fn) => (handlers[type] = fn),
@@ -36,7 +38,7 @@ function browser(kind, seed = 1, saved = null) {
   math.random = prng(seed);
   script.runInNewContext({
     location: { pathname: `/cricket/${kind}/` },
-    document: { querySelector: (q) => (q === "#app" ? app : null) },
+    document: { querySelector: (q) => (q === "#app" ? app : null), createElement: () => ({ addEventListener() {}, showModal() {}, remove() {} }) },
     localStorage: {
       getItem: (k) => store.get(k) ?? null,
       setItem: (k, v) => store.set(k, v),
@@ -57,7 +59,7 @@ function browser(kind, seed = 1, saved = null) {
       assert.equal(state().picks.length, turn + 1, `pick ${turn + 1} was rejected`);
     }
   }
-  return { app, click, state, draft };
+  return { app, click, state, draft, dialogs };
 }
 
 function newDraft(kind, seed, team) {
@@ -195,7 +197,15 @@ test("draft, dashboard and mid-tournament result use data-restart", () => {
     assert.match(game.app.innerHTML, /data-menu/, `${kind} full draft`);
     assert.doesNotMatch(game.app.innerHTML, /data-reset/, `${kind}: unconfirmed data-reset`);
     game.click("[data-start]");
-    assertRestartOnly(game.app.innerHTML, `${kind} dashboard`);
+    // The season screen restarts from its menu, which leads to the confirmation.
+    assert.match(game.app.innerHTML, /data-menu/, `${kind} dashboard`);
+    assert.doesNotMatch(game.app.innerHTML, /data-reset/, `${kind} dashboard: unconfirmed data-reset`);
+    game.click("[data-menu]");
+    assertRestartOnly(game.dialogs.at(-1).innerHTML, `${kind} season menu`);
+    game.click("[data-restart]");
+    assert.equal(game.dialogs.at(-1).id, "restartModal", `${kind}: no confirmation`);
+    assert.match(game.dialogs.at(-1).innerHTML, /data-reset[\s\S]*data-restart-cancel/, `${kind} confirmation`);
+    assert.ok(game.state().picks.length === 11, `${kind}: cleared before confirming`);
     game.click("[data-instant]");
     const state = game.state();
     assert.ok(state.done && (state.nextGroup || state.seriesNext), `${kind}: not mid-tournament`);
@@ -237,4 +247,53 @@ test("losing a semi-final ends the tournament instead of offering it again", () 
     assert.match(semi.app.innerHTML, /data-restart|data-reset/);
   }
   assert.ok(losses > 0, "at least one seed should lose the semi-final");
+});
+
+test("the season screen offers the toss choice only when it was won, and resumes a match under way", () => {
+  const base = newDraft("t20", 4, "India");
+  base.draft();
+  base.click("[data-start]");
+  const fresh = browser("t20", 4, { ...base.state(), tossWon: true });
+  assert.match(fresh.app.innerHTML, /data-toss="bat"/);
+  assert.match(fresh.app.innerHTML, /data-live>Play match</);
+  assert.match(fresh.app.innerHTML, /data-dashboard-tab="Season" aria-pressed="true"/);
+  const lost = browser("t20", 4, { ...base.state(), tossWon: false });
+  assert.doesNotMatch(lost.app.innerHTML, /data-toss/);
+  assert.match(lost.app.innerHTML, /won the toss and chose to/);
+  const mid = browser("t20", 4, { ...base.state(), balls: 8, score: [12, null, null, null], wickets: [1, 0, 0, 0], inningsBalls: [8, 0, 0, 0] });
+  assert.match(mid.app.innerHTML, /data-live>Continue match<small>[A-Z]+ 12\/1 \(1\.2 ov\)/);
+  assert.doesNotMatch(mid.app.innerHTML, /data-toss/);
+});
+
+test("a finished run shows its outcome and only a confirmed restart", () => {
+  const base = newDraft("t20", 6, "England");
+  base.draft();
+  base.click("[data-start]");
+  const state = base.state();
+  const run = (extra) => browser("t20", 6, { ...state, done: true, ...extra }).app.innerHTML;
+  const champions = run({ champion: true, stage: "Final" });
+  assert.match(champions, /Champions!/);
+  assert.match(champions, /sx-trophy/);
+  const out = run({ stage: "Group stage complete", qualified: false });
+  assert.match(out, /Knocked out/);
+  for (const html of [champions, out]) {
+    assertRestartOnly(html, "finished run");
+    assert.doesNotMatch(html, /data-live|data-moments|data-instant|data-toss/);
+  }
+});
+
+test("stats and fixtures come from the saved matches", () => {
+  const game = newDraft("t20", 8, "Pakistan");
+  game.draft();
+  game.click("[data-start]");
+  game.click("[data-instant]");
+  const { history, batting, picks } = game.state();
+  game.click("[data-dashboard-open]");
+  game.click("[data-dashboard-tab]", { dashboardTab: "Fixtures" });
+  assert.match(game.app.innerHTML, new RegExp(`v ${history[0].opponent}</b><small>Group match 1<`));
+  game.click("[data-dashboard-tab]", { dashboardTab: "Stats" });
+  const ids = new Set(picks.map((p) => p.id));
+  const top = batting.flat().filter((x) => ids.has(x.id)).sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
+  assert.match(game.app.innerHTML, new RegExp(`<b>${top.name}</b><strong>${top.runs}<small>${top.balls} balls`));
+  assert.match(game.app.innerHTML, /<b>1<\/b><span>Played<\/span>/);
 });

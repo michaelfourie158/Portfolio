@@ -372,7 +372,9 @@ test("a drafted XI reaches the season fixture and each match mode has a distinct
   const game=browser("/cricket/t20/");
   game.click("[data-team]",{team:"South Africa"});
   game.draft(false);
-  assert.match(game.app.innerHTML,/Live Match/);
+  assert.match(game.app.innerHTML,/data-live>Play match</);
+  assert.match(game.app.innerHTML,/data-moments>/);
+  assert.match(game.app.innerHTML,/data-instant>/);
   assert.match(game.app.innerHTML,/Key Moments/);
   assert.match(game.app.innerHTML,/Instant Result/);
   game.click("[data-moments]");
