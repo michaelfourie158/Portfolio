@@ -27,6 +27,7 @@
     app = document.querySelector("#app");
   let s = load();
   let pendingPick = null;
+  let playbackTimer = null, playbackSpeed = 2, playing = false;
   function load() {
     try {
       const old=JSON.parse(localStorage.getItem(key));
@@ -45,6 +46,23 @@
     try {
       localStorage.setItem(key, JSON.stringify(s));
     } catch {}
+  }
+  function stopPlayback() {
+    if (typeof clearTimeout === "function") clearTimeout(playbackTimer); playbackTimer = null;
+    playing = false;
+    const control = app.querySelector?.("[data-play]");
+    if (control) { control.textContent = "Play"; control.setAttribute?.("aria-pressed", "false"); }
+  }
+  function schedulePlayback() {
+    if (typeof clearTimeout === "function") clearTimeout(playbackTimer); playbackTimer = null;
+    if (!playing || s.done || s.dashboard || document.hidden || typeof setTimeout !== "function") return;
+    playbackTimer = setTimeout(() => {
+      playbackTimer = null;
+      if (!playing || s.done || s.dashboard || document.hidden) return;
+      ball(s.tactic, false);
+      render();
+      schedulePlayback();
+    }, 900 / playbackSpeed);
   }
   function esc(x) {
     return String(x).replace(
@@ -249,6 +267,7 @@
   }
   function finishMatch(forcedWinner = null, timeDraw = false) {
     const wasFinal = s.stage === "Final";
+    playing = false;
     let win;
     if (forcedWinner) win=forcedWinner;
     else if (kind === "tests") {
@@ -460,6 +479,9 @@
     return `${nav()}<div class="tabs">${['Season','Fixtures','Stats','My XI'].map(n=>`<button class="${tab===n?'on':''}" data-dashboard-tab="${n}">${n}</button>`).join('')}</div>${content}`;
   }
   function render() {
+    const expanded = [...(app.querySelectorAll?.("details") || [])].map((node) => node.open);
+    const active = document.activeElement;
+    const focusTarget = active?.id ? `#${active.id}` : active?.dataset?.play !== undefined ? "[data-play]" : active?.dataset?.speed !== undefined ? "[data-speed]" : active?.dataset?.ball !== undefined ? "[data-ball]" : active?.dataset?.over !== undefined ? "[data-over]" : active?.dataset?.moment !== undefined ? "[data-moment]" : null;
     document.body?.classList?.toggle("match-active",!!s&&!!s.draftReady&&!s.dashboard);
     document.body?.classList?.toggle("season-dashboard",!!s&&!!s.dashboard);
     const line =
@@ -514,8 +536,10 @@
     const xiPanel=`<details class="panel"><summary>My XI · captain ${esc(s.picks.find(x=>s.captain!==null&&x.id===Number(s.captain))?.n||'not set')}</summary><p class="note">Batting positions are ordered top to tail · choose a captain for the team card.</p><label class="captain">Captain <select id="captain">${s.picks.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.id}" ${s.captain!==null&&Number(s.captain)===p.id?'selected':''}>${p.slot}. ${esc(p.n)} · ${esc(p.role)}</option>`).join('')}</select></label></details>`;
     const historyPanel=s.history?.length?`<details class="panel"><summary>Completed match record · ${s.history.length}</summary>${s.history.map(h=>`<p><b>${esc(h.stage)}</b> vs ${esc(h.opponent)} · ${esc(h.result)} · ${h.score.filter(x=>x!==null).join('–')}</p>`).join('')}</details>`:"";
     const currentRunRate=s.balls?(6*(s.score[i]||0)/s.balls).toFixed(2):'0.00';
-    const scoreboard=`<section class="panel board match-board"><div class="live-score"><div class="score-teams"><div><small>${s.firstBatTeam===bat?'Batting first':'Batting'}</small><b>${esc(bat)}</b>${bat===s.team?'<span class="your-franchise">Your XI</span>':''}</div><span class="score-versus" aria-hidden="true">v</span><div><small>${target!==null?'Target':'Opposition'}</small><b>${esc(bat===s.team?s.opp:s.team)}${target!==null?` · ${target-1}`:''}</b></div></div><div class="scoreline"><strong>${s.score[i]??0}/${s.wickets[i]??0}</strong><span>${Math.floor((s.inningsBalls?.[i]||0)/6)}.${(s.inningsBalls?.[i]||0)%6} ov</span></div><p class="score-rates">${required!==null?`Need ${required} from ${ballsLeft} balls · RRR ${ballsLeft?(required*6/ballsLeft).toFixed(2):'–'}`:`Current run rate · ${currentRunRate}`}</p><div class="score-status">${esc(s.stage)} · ${esc(remaining)} · ${phase(Math.floor(s.balls/6))}</div><div class="actions"><button class="primary" data-ball>Next ball</button><button class="edit" data-over>Next over</button><button class="edit" data-moment>Key moment</button></div></div></section>`;
+    const scoreboard=`<section class="panel board match-board"><div class="live-score"><div class="score-teams"><div><small>${s.firstBatTeam===bat?'Batting first':'Batting'}</small><b>${esc(bat)}</b>${bat===s.team?'<span class="your-franchise">Your XI</span>':''}</div><span class="score-versus" aria-hidden="true">v</span><div><small>${target!==null?'Target':'Opposition'}</small><b>${esc(bat===s.team?s.opp:s.team)}${target!==null?` · ${target-1}`:''}</b></div></div><div class="scoreline"><strong>${s.score[i]??0}/${s.wickets[i]??0}</strong><span>${Math.floor((s.inningsBalls?.[i]||0)/6)}.${(s.inningsBalls?.[i]||0)%6} ov</span></div><p class="score-rates">${required!==null?`Need ${required} from ${ballsLeft} balls · RRR ${ballsLeft?(required*6/ballsLeft).toFixed(2):'–'}`:`Current run rate · ${currentRunRate}`}</p><div class="score-status">${esc(s.stage)} · ${esc(remaining)} · ${phase(Math.floor(s.balls/6))}</div><div class="actions"><button class="primary" data-play aria-pressed="${playing}">${playing?"Pause":"Play"}</button><button class="edit" data-speed aria-label="Playback speed ${playbackSpeed}×">${playbackSpeed}×</button><button class="edit" data-ball>Next ball</button><button class="edit" data-over>Next over</button><button class="edit" data-moment>Key moment</button></div></div></section>`;
     app.innerHTML=`${s.done?resultCard:scoreboard+liveCard+controls}${moments}${xiPanel}${historyPanel}${groupTable}${opponentCard}<details class="panel"><summary>Full scorecards</summary>${scorecards}</details>`;
+    [...(app.querySelectorAll?.("details") || [])].forEach((node, index) => { node.open = !!expanded[index]; });
+    if (focusTarget) app.querySelector?.(focusTarget)?.focus?.({preventScroll:true});
   }
   app.addEventListener("click", (e) => {
     const team = e.target.closest("[data-team]");
@@ -530,12 +554,14 @@
     if(e.target.closest("[data-redraw]")){redraw();return;}
     if(e.target.closest("[data-rating-toggle]")){s.showRatings=s.showRatings===false;save();render();return;}
     if(e.target.closest("[data-start]")){if(s.picks.length===11&&s.picks.some(p=>p.role==="WK")&&s.picks.filter(p=>["BWL","AR"].includes(p.role)).length>=5){s.draftReady=true;beginMatch();}return;}
-    if(e.target.closest("[data-live]")){s.dashboard=false;s.playMode="live";save();render();return;}
-    if(e.target.closest("[data-moments]")){s.dashboard=false;s.playMode="moments";save();moment();return;}
-    if(e.target.closest("[data-instant]")){s.dashboard=false;s.playMode="instant";quickComplete();return;}
-    if (e.target.closest("[data-ball]")) ball(s.tactic);
-    if (e.target.closest("[data-over]")) over();
-    if (e.target.closest("[data-moment]")) moment();
+    if(e.target.closest("[data-live]")){s.dashboard=false;s.playMode="live";playing=true;save();render();schedulePlayback();return;}
+    if(e.target.closest("[data-moments]")){stopPlayback();s.dashboard=false;s.playMode="moments";save();moment();return;}
+    if(e.target.closest("[data-instant]")){stopPlayback();s.dashboard=false;s.playMode="instant";quickComplete();return;}
+    if(e.target.closest("[data-play]")){playing=!playing;render();schedulePlayback();return;}
+    if(e.target.closest("[data-speed]")){playbackSpeed=playbackSpeed===1?2:playbackSpeed===2?4:1;render();schedulePlayback();return;}
+    if (e.target.closest("[data-ball]")) {stopPlayback();ball(s.tactic);}
+    if (e.target.closest("[data-over]")) {stopPlayback();over();}
+    if (e.target.closest("[data-moment]")) {stopPlayback();moment();}
     if (e.target.closest("[data-session]")) session();
     if (e.target.closest("[data-quick]")) quickComplete();
     if (e.target.closest("[data-declare]")) declare();
@@ -543,11 +569,11 @@
     if (e.target.closest("[data-series-next]")) {s.round++;beginMatch();}
     if (e.target.closest("[data-group-next]")) beginMatch();
     if (e.target.closest("[data-semi-next]")) beginMatch();
-    if(e.target.closest("[data-dashboard-open]")){s.dashboard=true;s.dashboardTab="Season";save();render();return;}
-    const dashboardTab=e.target.closest("[data-dashboard-tab]");if(dashboardTab){s.dashboardTab=dashboardTab.dataset.dashboardTab;save();render();return;}
-    if(e.target.closest("[data-resume]")){s.dashboard=false;save();render();return;}
+    if(e.target.closest("[data-dashboard-open]")){stopPlayback();s.dashboard=true;s.dashboardTab="Season";save();render();return;}
+    const dashboardTab=e.target.closest("[data-dashboard-tab]");if(dashboardTab){stopPlayback();s.dashboardTab=dashboardTab.dataset.dashboardTab;save();render();return;}
+    if(e.target.closest("[data-resume]")){stopPlayback();s.dashboard=false;save();render();return;}
     if (e.target.closest("[data-reset]")) {
-      s = null;
+      stopPlayback(); s = null;
       try {
         localStorage.removeItem(key);
       } catch {}
@@ -562,6 +588,11 @@
     }
     if (e.target.id === "captain") {s.captain=Number(e.target.value);save();}
   });
-  document.getElementById?.("matchSeason")?.addEventListener("click",()=>{if(!s)return;s.dashboard=true;s.dashboardTab="Season";save();render();});
+  document.getElementById?.("matchSeason")?.addEventListener("click",()=>{if(!s)return;stopPlayback();s.dashboard=true;s.dashboardTab="Season";save();render();});
+  app.addEventListener("focusin", (event) => {
+    if (event.target?.matches?.("#tactic, #bowler")) stopPlayback();
+  });
+  document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopPlayback(); });
+  if (typeof window !== "undefined") window.addEventListener("pagehide", stopPlayback);
   render();
 })();
