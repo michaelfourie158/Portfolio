@@ -42,12 +42,17 @@ body.match-active:not(#_) #matchFx{grid-area:ground;min-height:0}
 .mx-face .toon{width:162%;margin-left:-31%}
 .mx-face.large{width:62px;height:62px}
 .mx-over{display:flex;align-items:center;gap:8px;min-height:36px}
-.mx-over .mx-name{font-weight:700}
-.mx-balls{display:flex;gap:4px}
-.mx-balls i{display:grid;box-sizing:border-box;border:0;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--well);color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif}
+.mx-over .mx-name{font-weight:700;flex:0 2 auto;min-width:5em}
+/* Wides and no-balls make long overs, so the balls shrink to fit the row. */
+.mx-balls{display:flex;gap:4px;flex:1 1 0;min-width:0;justify-content:flex-end}
+.mx-balls i{display:grid;box-sizing:border-box;border:0;place-items:center;flex:0 1 30px;min-width:0;aspect-ratio:1;border-radius:50%;background:var(--well);color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif}
 .mx-balls .six{background:#ffd23f;color:#0b2a1f}.mx-balls .four{background:#fff;color:#0b2a1f}.mx-balls .W{background:#c9321f;color:#fff}.mx-balls .extra{font-size:13px}
 .mx-balls .empty{border:0;background:none;box-shadow:inset 0 0 0 2px var(--soft);opacity:.45}
-.mx-balls:has(i:nth-child(7)) i{width:26px;height:26px;font-size:13px}
+.mx-balls:has(i:nth-child(7)) i{flex-basis:26px;font-size:13px}
+.mx-balls:has(i:nth-child(9)){gap:2px}.mx-balls:has(i:nth-child(9)) i{letter-spacing:-.5px}
+.mx-balls:has(i:nth-child(9)) .empty{display:none}
+.mx-over:has(i:nth-child(8)) .mx-face{display:none}
+@media(max-width:360px){.mx-balls:has(i:nth-child(8)) i{font-size:11px}}
 
 .mx-plans{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
 .mx-plans button,.mx-act button,.mx-act summary,.mx-act select,.mx-choice{border:0;border-radius:10px;background:var(--well);color:var(--ink);box-shadow:0 5px 0 var(--edge)}
@@ -122,7 +127,7 @@ body.match-active:not(#_) .mx-card .log{max-height:none;margin:0;padding:0;list-
 body.match-active:not(#_) .mx-card .log li{padding:5px 0;border:0;font-size:14px}
 
 @media(max-height:740px) and (max-width:899px){.mx-score{height:54px}.mx-runs strong{font-size:38px}.mx-panel{gap:7px;padding-top:9px}.mx-plans button{height:46px}.mx-plans span{display:none}body.match-active:not(#_) .mx-main{min-height:52px;font-size:29px}}
-@media(max-width:360px){.mx-score{margin-inline:8px}.mx-team{padding:0 9px}.mx-runs{padding:0 8px;gap:6px}.mx-need{padding:0 8px}.mx-panel{padding-inline:9px}.mx-balls i{width:26px;height:26px}}
+@media(max-width:360px){.mx-score{margin-inline:8px}.mx-team{padding:0 9px}.mx-runs{padding:0 8px;gap:6px}.mx-need{padding:0 8px}.mx-panel{padding-inline:9px}.mx-balls i{flex-basis:26px}}
 @media(max-height:520px) and (orientation:landscape){body.match-active:not(#_) main.wrap{grid-template:"ground score" auto "ground panel" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}.mx-panel{overflow:auto;align-content:start}}
 @media(min-width:900px) and (min-height:521px){
  body.match-active:not(#_) main.wrap{grid-template:"score card" auto "ground card" minmax(0,1fr) "panel card" auto/minmax(0,1.5fr) minmax(340px,1fr);gap:0 14px;padding:0 14px 14px}
