@@ -1,0 +1,15 @@
+{
+  "id": "/cricket/sa20/",
+  "name": "SA20 XI Cricket Game",
+  "short_name": "SA20 XI",
+  "description": "Draft a cricket XI and play a South African T20 season.",
+  "start_url": "/cricket/sa20/?offline-practice=1",
+  "scope": "/cricket/sa20/",
+  "display": "standalone",
+  "background_color": "#f7f3e6",
+  "theme_color": "#0b3d2e",
+  "icons": [
+    { "src": "/cricket/sa20/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/cricket/sa20/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
