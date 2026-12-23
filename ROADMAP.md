@@ -20,9 +20,11 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] Publish
 
 ## 3. Exciting matches (branch `claude/cricket-step-3-animations`)
-- [~] Animated ground that shows where each ball goes
-- [ ] Big moments for sixes, wickets, fifties and close finishes
-- [ ] Commentary, sound and vibration
+- [x] Animated ground that shows where each ball goes (`cricket/match-fx.js`, test page `cricket/fx-demo.html`)
+- [x] Big moments and player celebrations
+- [x] Commentary and wagon wheel
+- [~] Sound and vibration (built, not yet tried on a real phone)
+- [ ] Load the animations on the T20, ODI and Test pages (Phase B, waiting for Michael's go-ahead)
 - [ ] Whole match on one phone screen
 - [ ] Same animations in SA20, with fewer interruptions
 
