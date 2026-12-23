@@ -11,13 +11,13 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] SA20 phone layout and link previews
 - [x] Restart button and clearer results
 
-## 2. One shared engine (branch `claude/cricket-step-2-shared-engine`)
+## 2. One shared engine (published 23 December 2026)
 - [x] 160 legends with separate batting and bowling ratings (`cricket/players.js`)
 - [x] SA20-style draft, at most four guests from other countries
 - [x] Toss, pitch types, bowling plans and choosing the next batter (`cricket/engine.js`)
 - [x] Balance the tactics in every format
 - [x] Check it on phone and desktop
-- [ ] Publish
+- [x] Publish
 
 ## 3. Exciting matches (branch `claude/cricket-step-3-animations`)
 - [~] Animated ground that shows where each ball goes
