@@ -8,8 +8,8 @@ SA20 XI is the original and has the most features. T20, ODI and Tests share a se
 Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you finish work (see CLAUDE.md).
 
 ## Where things stand
-- `main` is the live site: match screen in all four games, home screen, card draft, trophies and photos.
-- `claude/cricket-new-look` is `main` plus the season screens, a fix for long overs on phones, the portfolio project card and the technical basics. Merge it when Michael agrees to publish. All 61 tests pass on it.
+- `main` is the live site and holds everything built so far, published and checked on 23 December. All 61 tests pass on it.
+- Start new work on a fresh branch from `main`.
 - The step 3 session is finished. Its work is all on `main`.
 
 ## Next step
@@ -45,7 +45,7 @@ SA20's draft and season screens in the new look. See "SA20 draft and season scre
 - [x] Match screen in the new look (`match.css`, `match-fx.js`), published 23 December
 - [x] Draft with flipping player cards (`cricket/draft.css`, draft part of `play.js`)
 - [x] Home screen with Continue and trophies (`cricket/index.html`, `home.css`, `home.js`)
-- [x] Season, fixtures, stats and My XI screens (`cricket/season.css`, season part of `play.js`), not published yet
+- [x] Season, fixtures, stats and My XI screens (`cricket/season.css`, season part of `play.js`)
 - [x] Cartoon/Photos switch in the draft and season screens
 - [x] Our own copies of 132 player photos, with credits at `/cricket/photos/`
 - [ ] Photos for the other 28 players (Wikimedia asked us to slow down)
@@ -60,16 +60,16 @@ SA20's draft and season screens in the new look. See "SA20 draft and season scre
 ## 5. Reasons to come back
 - [x] New hub page with "continue your game"
 - [x] Trophies
-- [x] Cricket games on the portfolio homepage, not published yet
+- [x] Cricket games on the portfolio homepage
 - [ ] A Daily for every format
 - [ ] Result cards to share
 
-## Technical basics (built, not published yet)
+## Technical basics (published 23 December 2026)
 - [x] Tab icon, home screen icon and app details for all cricket pages (`cricket/icon*`, `cricket/manifest.webmanifest`)
 - [x] Clearer page titles, and a picture when a link is shared (`cricket/preview.jpg`)
 - [x] A "Page not found" page (`404.html`). Wrong addresses used to show the homepage.
 - [x] Project notes and tests can no longer be opened on the site (`_redirects`)
-- [ ] Check the 404 page and redirects on the live site after publishing (they only work on Cloudflare)
+- [x] 404 page and redirects checked on the live site (they only work on Cloudflare)
 - [ ] Speed and accessibility check on a real phone
 
 ## 6. Accounts and career mode (later, ideas only)
