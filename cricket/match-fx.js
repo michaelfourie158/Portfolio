@@ -806,6 +806,6 @@
   root.addEventListener("cricket:result", (e) => onResult(e.detail));
   root.addEventListener("pointerdown", () => sound.wake(), { passive: true });
   doc.addEventListener("visibilitychange", () => { if (doc.hidden) { finish(); if (pendingResult) flushResult(); } else if (ui) { wake(); } });
-  root.MatchFX = { ...api, after, pending: () => !!pendingResult, setup(o) { options = o || {}; if (o && o.format && o.format !== scene) { scene = o.format; if (W) { paintGround(); draw(clock()); } } }, setReduced(v) { reducedOverride = v; }, state: () => ({ active: !!current && !current.done, revealed: !!current && current.shown, particles: particles.length, running: !!raf, dur: current && current.dur }) };
+  root.MatchFX = { ...api, after, pending: () => !!pendingResult, waiting: () => !!current && !current.shown, setup(o) { options = o || {}; if (o && o.format && o.format !== scene) { scene = o.format; if (W) { paintGround(); draw(clock()); } } }, setReduced(v) { reducedOverride = v; }, state: () => ({ active: !!current && !current.done, revealed: !!current && current.shown, particles: particles.length, running: !!raf, dur: current && current.dur }) };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : null);

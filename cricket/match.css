@@ -73,6 +73,22 @@ body.match-active:not(#_) .mx-main{flex:1;min-width:0;min-height:62px;margin-bot
 .mx-act button:active,.mx-plans button:active,.mx-choice:active{transform:translateY(3px)}
 .mx-go .small{margin-bottom:6px}
 
+.mx-tools:empty{display:none}
+.mx-tools .small{flex:1}
+.mx-tools [aria-pressed=true]{background:#fff;color:#0b2a1f}
+.mx-face .localPhoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 8%}
+/* A decision takes over the plan buttons */
+.mx-ask{display:grid;gap:10px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+body.match-active:not(#_) .mx-ask h2{margin:0;color:var(--ink);font:italic 900 26px/1.05 "Barlow Condensed",Impact,sans-serif}
+.mx-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 8px;max-height:36vh;overflow:auto;padding-bottom:6px}
+.mx-options .mx-choice{min-height:52px;padding:7px 10px;text-align:left}
+.mx-options .mx-choice span{font-size:13px;line-height:1.2}
+.mx-options .mx-choice:last-child:nth-child(odd){grid-column:1/-1}
+/* SA20's "More" menu */
+body.match-active:not(#_) .match-menu{position:relative}
+body.match-active:not(#_) .match-menu-panel{z-index:20;border:0;border-radius:10px;background:var(--well);box-shadow:0 10px 30px #0009}
+body.match-active:not(#_) .match-menu-panel button{color:var(--ink)}
+
 /* Full time */
 .mx-panel .completed-result{display:grid;gap:12px;margin:0;padding:0;border:0;background:none;color:var(--ink);box-shadow:none;text-align:left;max-width:none}
 .mx-panel .completed-result h2{margin:0;color:var(--ink);font:italic 900 30px/1.05 "Barlow Condensed",Impact,sans-serif;text-wrap:balance}
@@ -98,7 +114,10 @@ body.match-active:not(#_) .mx-card summary{margin:0;min-height:32px;cursor:point
 body.match-active:not(#_) .mx-card :is(table,.scorecard){width:100%;min-width:0;border-collapse:collapse;color:inherit;font:600 14px/1.3 Barlow,system-ui,sans-serif}
 body.match-active:not(#_) .mx-card :is(th,td){padding:6px 4px;font:inherit;border:0;border-top:1px solid #8883;background:none;color:inherit;text-align:right;font-variant-numeric:tabular-nums}
 body.match-active:not(#_) .mx-card :is(th,td):first-child{text-align:left}
-body.match-active:not(#_) .mx-card :is(.note,.how-out,li,small,p,span){color:var(--soft)}
+body.match-active:not(#_) .mx-card :is(.note,.how-out,.dim,li,small,p,span){color:var(--soft)}
+body.match-active:not(#_) .mx-card .foot{display:block;margin:6px 0;padding:0;border:0;text-align:left;font-size:13px}
+body.match-active:not(#_) .mx-card .inning h3{margin:0 0 4px;padding:0;background:none}
+.mx-card svg text{fill:var(--soft)}
 body.match-active:not(#_) .mx-card .log{max-height:none;margin:0;padding:0;list-style:none}
 body.match-active:not(#_) .mx-card .log li{padding:5px 0;border:0;font-size:14px}
 

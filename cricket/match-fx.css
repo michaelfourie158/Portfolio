@@ -26,6 +26,7 @@
 .fx-wicket strong{color:#ff6a55;font-size:min(32cqw,36cqh)}
 .fx-hundred strong{font-size:min(27cqw,34cqh);animation:fx-slam calc(var(--ms)*.3) cubic-bezier(.2,1.6,.4,1) both}
 .fx-result strong{color:#fff}
+.stay strong{font-size:min(19cqw,24cqh)}
 .fx-lastover{animation-name:fx-beat}
 .fx-pop.stay{animation:fx-in .5s both}
 .fx-burst:has(.stay){background:#04120f8c;padding-top:9cqh}
