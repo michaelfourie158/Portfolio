@@ -174,7 +174,7 @@
     } catch { data = null; }
     if (mine !== request) return;
     if (response?.status === 401) { store.set(""); screen("key", "That key is not right. Try again."); return; }
-    if (response?.status === 503) { screen("wait", "The dashboard is not set up yet. In Cloudflare, add a STATS_KEY secret of at least 16 characters and make sure the SA20_DB database is bound, then redeploy and press Refresh."); return; }
+    if (response?.status === 503) { screen("wait", "The dashboard is not set up yet. In Cloudflare, add a STATS_KEY secret of at least 12 characters and make sure the SA20_DB database is bound, then redeploy and press Refresh."); return; }
     if (!response?.ok || !data) { screen("wait", "Could not load the numbers. Check your connection and press Refresh."); return; }
     if (entered) { entered = false; window.CricketStats?.setOn(false); }
     self();

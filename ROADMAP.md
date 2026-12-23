@@ -128,7 +128,7 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - Limits: 10,000 batches a day, because the free database is shared with the leaderboard. A long period with lots of traffic may be too slow for the free plan; adding up each day once would fix that.
 
 ### Publishing the analytics
-1. Michael adds `STATS_KEY` (a secret of 16 or more characters) to the Pages project in Cloudflare, for Production, before the publish. A later change needs a new deploy.
+1. Michael adds `STATS_KEY` (a secret of 12 or more characters) to the Pages project in Cloudflare, for Production, before the publish. A later change needs a new deploy.
 2. Push `main`, wait for the `?v=` numbers to change, then run both playthroughs.
 3. Send one test batch, check the dashboard shows it, and tell Michael.
 

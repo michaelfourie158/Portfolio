@@ -92,7 +92,7 @@ function collector() {
 export async function onRequest({ request, env }) {
   if (request.method !== 'GET') return reply({}, 405)
   const key = env.STATS_KEY, db = env.SA20_DB
-  if (typeof key !== 'string' || key.length < 16 || !db) return reply({ error: 'not_set_up' }, 503)
+  if (typeof key !== 'string' || key.length < 12 || !db) return reply({ error: 'not_set_up' }, 503)
   const given = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || ''
   if (!await same(given, key)) return reply({ error: 'wrong_key' }, 401)
   const asked = Number(new URL(request.url).searchParams.get('days'))
