@@ -122,6 +122,7 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 ### Analytics
 - Michael wants very detailed analytics, to see what users do.
 - Questions it should answer: which games get played, where people stop (country, draft, season, match, result), which players and tactics they pick, how long matches last, live match or instant result, Skip ahead and speed, sound, Cartoon or Photos, whether people come back, phone or desktop, and errors.
+- Nothing is recorded today. SA20 has old Google Analytics hooks (`window.gtag` around line 488 of `cricket/sa20/game.js`, `sa20_` event names), but no page loads the Google script, so they do nothing. Reuse those spots for the new events.
 - `play.js` already sends `cricket:ball` and `cricket:result`, a good place to start. SA20 needs its own hooks, without touching its engine.
 - Suggested, not agreed: a small `functions/` endpoint storing events in a Cloudflare database, with a private dashboard. Send events in small batches, and never let a failed request affect a game.
 - Collect no names, IP addresses or typed text. Michael's site is South African, so check POPIA (and GDPR for European visitors) before adding any ID that recognises returning players.
