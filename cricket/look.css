@@ -1,0 +1,6 @@
+/* Shared fonts and colours for the cricket games. See DESIGN.md. */
+@font-face{font-family:Barlow;font-weight:500 600;font-display:swap;src:url(/cricket/fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:700 900;font-display:swap;src:url(/cricket/fonts/barlow-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500 700;font-display:swap;src:url(/cricket/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:800 900;font-display:swap;src:url(/cricket/fonts/barlow-condensed-latin-900-italic.woff2) format("woff2")}
+:root{--night:#04120f;--stadium:#0b5a40;--panel:#08402e;--turf:#2fae66;--gold:#ffd23f;--gold-ink:#0b2a1f;--gold-edge:#b98a00;--red:#c9321f;--body-font:Barlow,system-ui,sans-serif;--display:italic 900 1em/1 "Barlow Condensed",Impact,sans-serif;--label:"Barlow Condensed","Arial Narrow",sans-serif}

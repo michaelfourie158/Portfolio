@@ -52,9 +52,9 @@ function browser(path, seed = 0.5, saved = null) {
 
 test("format starts one innings per side and keeps an intermediate final round", () => {
   const game = browser("/cricket/t20/");
-  assert.match(game.app.innerHTML, /Choose your national side/);
+  assert.match(game.app.innerHTML, /Pick your country/);
   game.click("[data-team]", { team: "South Africa" });
-  assert.match(game.app.innerHTML, /Choose one · 1 of 11/);
+  assert.match(game.app.innerHTML, /Pick 1 of 11/);
   game.draft();
   assert.match(game.app.innerHTML, /Group fixture 1 of 3/);
   const state = JSON.parse(game.store.get("cricket-t20-save-v1"));
@@ -64,9 +64,9 @@ test("format starts one innings per side and keeps an intermediate final round",
 
 test("ODI shows 50 overs and clear 10/40 over phases", () => {
   const game = browser("/cricket/odi/");
-  assert.match(game.app.innerHTML, /Choose your national side/);
+  assert.match(game.app.innerHTML, /Pick your country/);
   game.click("[data-team]", { team: "India" });
-  assert.match(game.app.innerHTML, /Choose one · 1 of 11/);
+  assert.match(game.app.innerHTML, /Pick 1 of 11/);
   game.draft();
   let state = JSON.parse(game.store.get("cricket-odi-save-v1"));
   state.innings = 0;
@@ -324,8 +324,48 @@ test("international routes use SA20 presentation assets and shared verified port
   assert.match(source, /data-ball>Play ball/);
   assert.match(source, /data-moment/);
   assert.match(source, /data-quick/);
-  assert.match(source, /data-slot-confirm/);
-  assert.match(source, /pick-profile/);
+  for (const route of ["t20", "odi", "tests"]) {
+    const html = fs.readFileSync(`cricket/${route}/index.html`, "utf8");
+    assert.ok(html.indexOf("/cricket/players.js") < html.indexOf("/cricket/avatars.js") && html.indexOf("/cricket/avatars.js") < html.indexOf("/cricket/play.js"), route);
+    for (const css of ["look", "avatars", "draft"]) assert.match(html, new RegExp(`/cricket/${css}\\.css`), route);
+  }
+});
+
+test("the draft shows the tapped card and adds it at the chosen spot", () => {
+  const game = browser("/cricket/t20/"), state = () => JSON.parse(game.store.get("cricket-t20-save-v1"));
+  game.click("[data-team]", { team: "South Africa" });
+  const third = state().offers[2];
+  game.click("[data-show]", { show: String(third.id) });
+  assert.match(game.app.innerHTML, new RegExp(`<h2>${third.n}</h2>`));
+  const spot = () => Number(game.app.innerHTML.match(/Bats at <b>(\d+)/)[1]);
+  const best = spot(), by = best === 11 ? -1 : 1;
+  game.click("[data-slot-by]", { slotBy: String(by) });
+  assert.equal(spot(), best + by);
+  game.click("[data-pick]", { pick: String(third.id) });
+  assert.equal(state().picks[0].n, third.n);
+  assert.equal(state().picks[0].slot, best + by);
+});
+
+test("keeping one card redraws the other four and uses both redraws", () => {
+  const game = browser("/cricket/odi/"), state = () => JSON.parse(game.store.get("cricket-odi-save-v1"));
+  game.click("[data-team]", { team: "India" });
+  const before = state().offers.map((p) => p.id);
+  game.click("[data-show]", { show: String(before[1]) });
+  game.click("[data-hold-redraw]");
+  assert.equal(state().rerolls, 0);
+  assert.deepEqual(state().offers.map((p) => p.id).filter((id) => before.includes(id)), [before[1]]);
+});
+
+test("a series win adds one trophy, once", () => {
+  const save = { team: "South Africa", opp: "India", round: 2, stage: "Test 3 of 3", done: false, champion: false, innings: 3, score: [100, 50, 100, 0], overs: [30, 20, 30, 0], wickets: [4, 5, 4, 0], balls: 539, day: 5, totalBalls: 2699, logs: [], result: "", tactic: "balanced", seed: 12, series: { wins: 1, losses: 0, draws: 1 } };
+  const game = browser("/cricket/tests/", 0.5, { "cricket-tests-save-v1": JSON.stringify(save) });
+  game.click("[data-ball]");
+  assert.deepEqual(JSON.parse(game.store.get("cricket-trophies")), { tests: 1 });
+  const again = browser("/cricket/tests/", 0.5, Object.fromEntries(game.store));
+  assert.deepEqual(JSON.parse(again.store.get("cricket-trophies")), { tests: 1 });
+  const lost = browser("/cricket/tests/", 0.5, { "cricket-tests-save-v1": JSON.stringify({ ...save, series: { wins: 0, losses: 1, draws: 1 } }) });
+  lost.click("[data-ball]");
+  assert.equal(lost.store.has("cricket-trophies"), false);
 });
 
 test("a drafted XI reaches the season fixture and each match mode has a distinct action", () => {
