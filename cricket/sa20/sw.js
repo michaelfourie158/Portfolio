@@ -1,16 +1,16 @@
 /* Scoped SA20 Practice shell. Bump SHELL_VERSION and its matching asset URLs together. */
-const SHELL_VERSION='2027-53'
+const SHELL_VERSION='2027-54'
 const CACHE_PREFIX='sa20-practice-shell-'
 const CACHE_NAME=CACHE_PREFIX+SHELL_VERSION
 const BASE='/cricket/sa20/'
 const ASSETS=Object.freeze([
  BASE,
- '/cricket/sa20/game.css?v=2027-53',
- '/cricket/sa20/portraits.js?v=2027-53',
+ '/cricket/sa20/game.css?v=2027-54',
+ '/cricket/sa20/portraits.js?v=2027-54',
  '/cricket/sa20/phase1-core.js?v=2027-04',
  '/cricket/sa20/qr.js',
- '/cricket/sa20/game.js?v=2027-53',
- '/cricket/sa20/pwa.js?v=1',
+ '/cricket/sa20/game.js?v=2027-54',
+ '/cricket/sa20/pwa.js?v=2',
  '/cricket/sa20/manifest.webmanifest',
  '/cricket/sa20/icon-180.png',
  '/cricket/sa20/icon-192.png',
@@ -19,12 +19,33 @@ const ASSETS=Object.freeze([
  '/cricket/sa20/offline.css?v=1',
  '/cricket/sa20/offline-entry.js?v=1',
 ])
-const REQUIRED=['/cricket/sa20/game.css?v=2027-53','/cricket/sa20/portraits.js?v=2027-53','/cricket/sa20/game.js?v=2027-53','/cricket/sa20/phase1-core.js?v=2027-04','/cricket/sa20/pwa.js?v=1']
-const TYPES={'/cricket/sa20/':'text/html','/cricket/sa20/game.css?v=2027-53':'text/css','/cricket/sa20/portraits.js?v=2027-53':'javascript','/cricket/sa20/phase1-core.js?v=2027-04':'javascript','/cricket/sa20/qr.js':'javascript','/cricket/sa20/game.js?v=2027-53':'javascript','/cricket/sa20/pwa.js?v=1':'javascript','/cricket/sa20/manifest.webmanifest':'json','/cricket/sa20/icon-180.png':'image/png','/cricket/sa20/icon-192.png':'image/png','/cricket/sa20/icon-512.png':'image/png','/cricket/sa20/offline.html':'text/html','/cricket/sa20/offline.css?v=1':'text/css','/cricket/sa20/offline-entry.js?v=1':'javascript'}
+const REQUIRED=['/cricket/sa20/game.css?v=2027-54','/cricket/sa20/portraits.js?v=2027-54','/cricket/sa20/game.js?v=2027-54','/cricket/sa20/phase1-core.js?v=2027-04','/cricket/sa20/pwa.js?v=2']
+const TYPES={'/cricket/sa20/':'text/html','/cricket/sa20/game.css?v=2027-54':'text/css','/cricket/sa20/portraits.js?v=2027-54':'javascript','/cricket/sa20/phase1-core.js?v=2027-04':'javascript','/cricket/sa20/qr.js':'javascript','/cricket/sa20/game.js?v=2027-54':'javascript','/cricket/sa20/pwa.js?v=2':'javascript','/cricket/sa20/manifest.webmanifest':'json','/cricket/sa20/icon-180.png':'image/png','/cricket/sa20/icon-192.png':'image/png','/cricket/sa20/icon-512.png':'image/png','/cricket/sa20/offline.html':'text/html','/cricket/sa20/offline.css?v=1':'text/css','/cricket/sa20/offline-entry.js?v=1':'javascript'}
 const origin=self.location.origin
 const absolute=path=>new URL(path,origin).href
 const validResponse=response=>response&&response.ok&&response.type!=='opaque'&&(!response.url||new URL(response.url).origin===origin)
 const requestFor=path=>new Request(absolute(path),{method:'GET',credentials:'same-origin',cache:'reload'})
+function latestHTML(html){
+ return html.includes('/cricket/sa20/game.css?v=')&&html.includes('/cricket/sa20/game.js?v=')&&html.includes('/cricket/sa20/portraits.js?v=')&&html.includes('/cricket/sa20/pwa.js?v=')&&html.includes('/cricket/sa20/manifest.webmanifest')&&html.includes('id=choices')&&html.includes('id=squad')
+}
+async function onlineShell(response){
+ if(!validResponse(response)||!(response.headers?.get('content-type')||'').toLowerCase().includes('text/html'))return false
+ const html=await response.clone().text()
+ if(!latestHTML(html))return false
+ if(REQUIRED.every(path=>html.includes(path)))return true
+ const scripts=[...html.matchAll(/(?:src|href)="(\/cricket\/sa20\/(?:game\.js|game\.css|portraits\.js|pwa\.js)\?v=[^"]+)"/g)].map(x=>x[1])
+ const required=['game.js','game.css','portraits.js','pwa.js'].map(file=>scripts.find(path=>path.includes('/'+file+'?')))
+ if(required.some(path=>!path))return false
+ const checks=await Promise.all(required.map(async path=>{
+  try{
+   const asset=await fetch(requestFor(path));if(!validResponse(asset))return false
+   const type=(asset.headers?.get('content-type')||'').toLowerCase();if(!type.includes(new URL(path,origin).pathname.endsWith('.css')?'text/css':'javascript'))return false
+   if(path.includes('/game.js?')||path.includes('/game.css?')){const version=new URL(path,origin).searchParams.get('v');return (await asset.clone().text()).includes('SA20-PWA-RELEASE:'+version)}
+   return true
+  }catch{return false}
+ }))
+ return checks.every(Boolean)
+}
 async function validAsset(path,response){
  if(!validResponse(response))return false
  const type=(response.headers?.get('content-type')||'').toLowerCase()
@@ -82,10 +103,14 @@ async function repairShell(){
 }
 async function status(){return {type:'SA20_CACHE_STATUS',version:SHELL_VERSION,...await verify(await caches.open(CACHE_NAME))}}
 
-self.addEventListener('install',event=>event.waitUntil(installShell()))
+self.addEventListener('install',event=>{
+ // A failed shell verification rejects installation, even when activation is requested early.
+ event.waitUntil(Promise.all([installShell(),self.skipWaiting()]))
+})
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const checked=await verify(await caches.open(CACHE_NAME))
  if(!checked.ready)throw new Error('Refusing to activate an incomplete SA20 shell')
+ await self.clients.claim()
  const names=await caches.keys()
  await Promise.all(names.filter(name=>name.startsWith(CACHE_PREFIX)&&name!==CACHE_NAME).map(name=>caches.delete(name)))
 })()))
@@ -103,16 +128,15 @@ self.addEventListener('fetch',event=>{
   return
  }
  if(url.pathname===BASE&&url.search==='?offline-practice=1'&&request.mode==='navigate'){
-  event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME),shell=await cache.match(absolute(BASE));if(await validAsset(BASE,shell)){const critical=await Promise.all(REQUIRED.map(async path=>await validAsset(path,await cache.match(absolute(path)))));if(critical.every(Boolean))return shell}return Response.redirect(absolute('/cricket/sa20/offline.html?reason=cache'),302)})())
+  event.respondWith((async()=>{try{const response=await fetch(request,{cache:'no-store'});if(await onlineShell(response))return response}catch{}const cache=await caches.open(CACHE_NAME),checked=await verify(cache);if(checked.ready)return await cache.match(absolute(BASE));return Response.redirect(absolute('/cricket/sa20/offline.html?reason=cache'),302)})())
   return
  }
  if(request.mode==='navigate'&&url.pathname===BASE){
   event.respondWith((async()=>{
    try{
-    const response=await fetch(request)
+    const response=await fetch(request,{cache:'no-store'})
     if(!validResponse(response))throw new Error('Practice page could not be reached')
-    const html=await response.clone().text()
-    if(REQUIRED.every(path=>html.includes(path))&&html.includes('/cricket/sa20/manifest.webmanifest'))return response
+    if(await onlineShell(response))return response
     const cache=await caches.open(CACHE_NAME)
     return await cache.match(absolute(BASE))||response
    }catch{

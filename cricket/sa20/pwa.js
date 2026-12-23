@@ -6,7 +6,7 @@
  const box=document.createElement('section')
  box.className='offline-status panel'
  box.setAttribute('aria-labelledby','offlineStatusTitle')
- box.innerHTML='<div><p class="offline-eyebrow">Offline Practice</p><h2 id="offlineStatusTitle" aria-live="polite">Checking offline game…</h2><p class="offline-copy">The game and your Practice save stay on this device.</p></div><div class="offline-actions"><button type="button" class="edit" data-pwa-retry>Retry setup</button><button type="button" class="edit" data-pwa-update>Check for updates</button></div><details><summary>Install and save help</summary><p>On iPhone, open this page in Safari, tap Share, then choose Add to Home Screen. Open the new icon while online and wait for “Offline Practice is ready” in that installed app before relying on airplane mode.</p><p>Safari and the Home Screen app may have separate offline caches and saves. Continue a season in the same place where you started it.</p><p>When an update is ready, finish or pause between matches, close every SA20 XI tab, then open the game again. An update will not interrupt this match.</p></details>'
+ box.innerHTML='<div><p class="offline-eyebrow">Offline Practice</p><h2 id="offlineStatusTitle" aria-live="polite">Checking offline game…</h2><p class="offline-copy">The game and your Practice save stay on this device.</p></div><div class="offline-actions"><button type="button" class="edit" data-pwa-retry>Retry setup</button><button type="button" class="edit" data-pwa-update>Check for updates</button></div><details><summary>Install and save help</summary><p>On iPhone, open this page in Safari, tap Share, then choose Add to Home Screen. Open the new icon while online and wait for “Offline Practice is ready” in that installed app before relying on airplane mode.</p><p>Safari and the Home Screen app may have separate offline caches and saves. Continue a season in the same place where you started it.</p><p>Verified app updates install in the background. Open the game again to use the latest screen; your Practice save stays in this browser.</p></details>'
  container.insertBefore(box,container.querySelector('.game-about')||null)
  const title=box.querySelector('#offlineStatusTitle'),copy=box.querySelector('.offline-copy'),retry=box.querySelector('[data-pwa-retry]'),update=box.querySelector('[data-pwa-update]')
  const offlinePractice=new URLSearchParams(location.search).get('offline-practice')==='1'
@@ -45,11 +45,11 @@
    const worker=navigator.serviceWorker?.controller||registration?.active
    const result=await request(worker,'SA20_CACHE_STATUS')
    if(result?.ready){paint('ready','Offline Practice is ready on this device.')}
-   else if(registration?.waiting){paint('update','An offline game update is ready. Close all SA20 XI tabs between matches, then reopen the game.')}
+   else if(registration?.waiting){paint('update','A verified offline game update is ready. Reopen this page to use the latest screen; saved teams and seasons stay on this device.')}
    else if(result){paint('unavailable','Some offline game files are missing. Reconnect and retry setup.')}
    else if(registration?.installing||registration?.waiting){paint('preparing','Preparing the offline game…')}
    else paint('unavailable','Offline Practice could not be checked. Reconnect and retry setup.')
-   if(registration?.waiting)paint('update','An offline game update is ready. Close all SA20 XI tabs between matches, then reopen the game.')
+   if(registration?.waiting)paint('update','A verified offline game update is ready. Reopen this page to use the latest screen; saved teams and seasons stay on this device.')
   }finally{checking=false}
  }
  async function checkUpdates(){
@@ -66,7 +66,7 @@
    for(const worker of [registration.installing,registration.waiting,registration.active])if(worker)worker.addEventListener('statechange',()=>inspect())
    registration.addEventListener('updatefound',()=>{const worker=registration.installing;worker?.addEventListener('statechange',()=>inspect())})
    await inspect()
-   if(registration.waiting)paint('update','An offline game update is ready. Close all SA20 XI tabs between matches, then reopen the game.')
+   if(registration.waiting)paint('update','A verified offline game update is ready. Reopen this page to use the latest screen; saved teams and seasons stay on this device.')
   }catch{paint('unavailable','Offline Practice could not be prepared. Reconnect and retry setup.')}
  }
  retry.addEventListener('click',async()=>{

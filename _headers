@@ -1,2 +1,11 @@
 /draft/*
   X-Robots-Tag: noindex, nofollow
+
+/cricket/sa20/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/sa20/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/sa20/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
