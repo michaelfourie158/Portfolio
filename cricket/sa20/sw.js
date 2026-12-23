@@ -1,15 +1,25 @@
 /* Scoped SA20 Practice shell. Bump SHELL_VERSION and its matching asset URLs together. */
-const SHELL_VERSION='2027-55'
+const SHELL_VERSION='2027-60'
 const CACHE_PREFIX='sa20-practice-shell-'
 const CACHE_NAME=CACHE_PREFIX+SHELL_VERSION
 const BASE='/cricket/sa20/'
 const ASSETS=Object.freeze([
  BASE,
- '/cricket/sa20/game.css?v=2027-55',
- '/cricket/sa20/portraits.js?v=2027-55',
+ '/cricket/look.css?v=2027-60',
+ '/cricket/avatars.css?v=2027-60',
+ '/cricket/match-fx.css?v=2027-60',
+ '/cricket/match.css?v=2027-60',
+ '/cricket/avatars.js?v=2027-60',
+ '/cricket/match-fx.js?v=2027-60',
+ '/cricket/fonts/barlow-latin-500-normal.woff2',
+ '/cricket/fonts/barlow-latin-700-normal.woff2',
+ '/cricket/fonts/barlow-condensed-latin-700-normal.woff2',
+ '/cricket/fonts/barlow-condensed-latin-900-italic.woff2',
+ '/cricket/sa20/game.css?v=2027-60',
+ '/cricket/sa20/portraits.js?v=2027-60',
  '/cricket/sa20/phase1-core.js?v=2027-04',
  '/cricket/sa20/qr.js',
- '/cricket/sa20/game.js?v=2027-55',
+ '/cricket/sa20/game.js?v=2027-60',
  '/cricket/sa20/pwa.js?v=2',
  '/cricket/sa20/manifest.webmanifest',
  '/cricket/sa20/icon-180.png',
@@ -19,8 +29,8 @@ const ASSETS=Object.freeze([
  '/cricket/sa20/offline.css?v=1',
  '/cricket/sa20/offline-entry.js?v=1',
 ])
-const REQUIRED=['/cricket/sa20/game.css?v=2027-55','/cricket/sa20/portraits.js?v=2027-55','/cricket/sa20/game.js?v=2027-55','/cricket/sa20/phase1-core.js?v=2027-04','/cricket/sa20/pwa.js?v=2']
-const TYPES={'/cricket/sa20/':'text/html','/cricket/sa20/game.css?v=2027-55':'text/css','/cricket/sa20/portraits.js?v=2027-55':'javascript','/cricket/sa20/phase1-core.js?v=2027-04':'javascript','/cricket/sa20/qr.js':'javascript','/cricket/sa20/game.js?v=2027-55':'javascript','/cricket/sa20/pwa.js?v=2':'javascript','/cricket/sa20/manifest.webmanifest':'json','/cricket/sa20/icon-180.png':'image/png','/cricket/sa20/icon-192.png':'image/png','/cricket/sa20/icon-512.png':'image/png','/cricket/sa20/offline.html':'text/html','/cricket/sa20/offline.css?v=1':'text/css','/cricket/sa20/offline-entry.js?v=1':'javascript'}
+const REQUIRED=['/cricket/look.css?v=2027-60','/cricket/avatars.css?v=2027-60','/cricket/match-fx.css?v=2027-60','/cricket/match.css?v=2027-60','/cricket/avatars.js?v=2027-60','/cricket/match-fx.js?v=2027-60','/cricket/sa20/game.css?v=2027-60','/cricket/sa20/portraits.js?v=2027-60','/cricket/sa20/game.js?v=2027-60','/cricket/sa20/phase1-core.js?v=2027-04','/cricket/sa20/pwa.js?v=2']
+const TYPES={'/cricket/look.css?v=2027-60':'text/css','/cricket/avatars.css?v=2027-60':'text/css','/cricket/match-fx.css?v=2027-60':'text/css','/cricket/match.css?v=2027-60':'text/css','/cricket/avatars.js?v=2027-60':'javascript','/cricket/match-fx.js?v=2027-60':'javascript','/cricket/fonts/barlow-latin-500-normal.woff2':'font','/cricket/fonts/barlow-latin-700-normal.woff2':'font','/cricket/fonts/barlow-condensed-latin-700-normal.woff2':'font','/cricket/fonts/barlow-condensed-latin-900-italic.woff2':'font','/cricket/sa20/':'text/html','/cricket/sa20/game.css?v=2027-60':'text/css','/cricket/sa20/portraits.js?v=2027-60':'javascript','/cricket/sa20/phase1-core.js?v=2027-04':'javascript','/cricket/sa20/qr.js':'javascript','/cricket/sa20/game.js?v=2027-60':'javascript','/cricket/sa20/pwa.js?v=2':'javascript','/cricket/sa20/manifest.webmanifest':'json','/cricket/sa20/icon-180.png':'image/png','/cricket/sa20/icon-192.png':'image/png','/cricket/sa20/icon-512.png':'image/png','/cricket/sa20/offline.html':'text/html','/cricket/sa20/offline.css?v=1':'text/css','/cricket/sa20/offline-entry.js?v=1':'javascript'}
 const origin=self.location.origin
 const absolute=path=>new URL(path,origin).href
 const validResponse=response=>response&&response.ok&&response.type!=='opaque'&&(!response.url||new URL(response.url).origin===origin)
@@ -121,8 +131,8 @@ self.addEventListener('message',event=>{
 })
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url)
- if(request.method!=='GET'||url.origin!==origin||!url.pathname.startsWith(BASE))return
  const exact=url.pathname+url.search
+ if(request.method!=='GET'||url.origin!==origin||!url.pathname.startsWith(BASE)&&!ASSETS.includes(exact))return
  if(url.pathname==='/cricket/sa20/offline.html'&&url.search==='?reason=cache'&&request.mode==='navigate'){
   event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME),page=await cache.match(absolute('/cricket/sa20/offline.html'));return await validAsset('/cricket/sa20/offline.html',page)?page:new Response('Offline Practice files need repair. Reconnect to continue.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})})())
   return

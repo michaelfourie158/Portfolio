@@ -24,20 +24,22 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] Big moments and player celebrations
 - [x] Commentary and wagon wheel
 - [~] Sound and vibration (built, not yet tried on a real phone)
-- [ ] Load the animations on the T20, ODI and Test pages (Phase B, waiting for Michael's go-ahead)
+- [x] Load the animations on the T20, ODI and Test pages
 - [ ] Whole match on one phone screen
-- [ ] Same animations in SA20, with fewer interruptions
+- [x] Same animations in SA20, with fewer interruptions (about 5 stops in a live match)
 
 ## New look (see DESIGN.md)
 - [x] Look agreed, with mockups of the match, card and home screens
 - [x] Cartoon version of all 160 legends (`cricket/avatars.js`)
-- [ ] Match screen in the new look (step 3 session)
+- [x] Match screen in the new look (`match.css`, `match-fx.js`), published 23 December
 - [x] Draft with flipping player cards (`cricket/draft.css`, draft part of `play.js`)
 - [x] Home screen with Continue and trophies (`cricket/index.html`, `home.css`, `home.js`)
 - [ ] Season, fixtures and stats screens in the new look
 - [x] Cartoon/Photos switch in the draft
-- [ ] Our own copies of player photos, with credits
-- [ ] SA20 in the new look
+- [x] Our own copies of 132 player photos, with credits at `/cricket/photos/`
+- [ ] Photos for the other 28 players (Wikimedia asked us to slow down)
+- [x] SA20 match screen in the new look
+- [ ] SA20 draft and season screens in the new look
 
 ## 4. A feel for each format
 - [ ] T20: powerplay and death-over calls

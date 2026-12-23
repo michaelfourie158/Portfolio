@@ -31,7 +31,7 @@
   // What is on show in the draft. Not saved: a reload starts at the first card.
   let view = { id: null, slot: null, flip: true };
   let touching = false;
-  let playbackTimer = null, playbackSpeed = 2, playing = false;
+  let playbackTimer = null, playbackSpeed = kind === "t20" ? 1 : 2, playing = false;
   function load() {
     try {
       const old=JSON.parse(localStorage.getItem(key));
@@ -66,7 +66,7 @@
       if (!playing || s.done || s.dashboard || document.hidden) return;
       // Redrawing between press and release would swallow the tap.
       if (touching) { schedulePlayback(); return; }
-      ball(s.tactic, false);
+      ball(s.tactic, false, true);
       render();
       schedulePlayback();
     }, 900 / playbackSpeed);
@@ -471,7 +471,7 @@
             : "Death overs"
         : "Session";
   }
-  function ball(intent = s.tactic, paint = true) {
+  function ball(intent = s.tactic, paint = true, live = paint) {
     if (!s || s.done) return;
     const i = s.innings;
     if (s.score[i] === null) s.score[i] = 0;
@@ -520,7 +520,7 @@
     emit("ball",{format:kind,innings:i,over,ball:s.balls%6+(extra?0:1),battingTeam:bats,bowlingTeam:batUs?s.opp:s.team,battingUs:batUs,
       batter:batter?{name:batter.n,runs:batterStat?.runs||0,balls:batterStat?.balls||0}:null,bowler:bowler?{name:bowler.n,spin:E.isSpin(bowler)}:null,
       type:hit.type,runs:run,how:hit.how||null,fielder:hit.fielder?.n||null,score:s.score[i],wickets:s.wickets[i],target,
-      ballsLeft:kind==="tests"?null:E.FORMATS[kind].overs*6-s.balls-(extra?0:1),freeHit:!!s.freeHit,speed:playbackSpeed,live:paint});
+      ballsLeft:kind==="tests"?null:E.FORMATS[kind].overs*6-s.balls-(extra?0:1),freeHit:!!s.freeHit,speed:playbackSpeed,live});
     if(!extra)s.freeHit=false;
     if(!extra){s.balls++;s.totalBalls++;s.inningsBalls[i]=s.balls;if(s.balls%6===0)s.battingPair[i].reverse();}
     s.overs[i] = Math.floor(s.balls / 6);
@@ -691,32 +691,52 @@
     return `${nav()}<section class="dx sx"><div class="dx-top sx-top"><a class="dx-back-link" href="/cricket/">‹ Games</a><h1>${esc(fmt)}</h1>${pictureSwitch()}<button type="button" class="dx-menu" data-menu aria-label="Menu"><i></i></button></div><div class="sx-tabs" role="group" aria-label="Season screens">${["Season","Fixtures","Stats","My XI"].map(n=>`<button type="button" data-dashboard-tab="${n}" aria-pressed="${tab===n}">${n}</button>`).join("")}</div>${content}</section>`;
   }
   function captainPanel(i,isBatUs){
-    const plans=isBatUs?[['defend',kind==='tests'?'Defend':'Rotate','Safe, slower'],['balanced','Balanced','Play each ball'],['attack','Attack','More runs, more risk'],['auto','Auto','Read the match']]:[['contain','Contain','Fewer runs'],['balanced','Balanced','Steady'],['pressure','Hunt','More wickets, more runs'],['auto','Auto','Read the match']];
+    const plans=isBatUs?[['defend',kind==='tests'?'Defend':'Rotate','Safe singles'],['balanced','Balanced','Play each ball'],['attack','Attack','Go for it'],['auto','Auto','Reads it']]:[['contain','Contain','Fewer runs'],['balanced','Balanced','Steady'],['pressure','Hunt','Wickets'],['auto','Auto','Reads it']];
     const current=plans.some(x=>x[0]===s.tactic)?s.tactic:'balanced';
-    let extra='';
+    let choice='';
     if(isBatUs){
-      const xi=lineup(i),next=Math.min(10,s.wickets[i]+1)+1,waiting=xi.slice(Math.max(2,next-(s.wickets[i]?0:0)),11).slice(0,4);
-      if(waiting.length>1)extra=`<div class="call-group"><h3>Next batter in</h3><div class="call-row">${waiting.map((p,n)=>`<button type="button" data-next-in="${p.id}" aria-pressed="${s.nextIn===p.id||s.nextIn==null&&n===0}"><b>${esc(p.n)}</b><span>BAT ${p.bat} · PWR ${p.power}</span></button>`).join('')}</div></div>`;
+      const xi=lineup(i),next=Math.min(10,s.wickets[i]+1)+1,waiting=xi.slice(Math.max(2,next),11).slice(0,4);
+      if(waiting.length>1)choice=`<label><select data-call="next" aria-label="Next batter in">${waiting.map((p,n)=>`<option value="${p.id}" ${s.nextIn===p.id||s.nextIn==null&&n===0?'selected':''}>Next in: ${esc(p.n)}</option>`).join('')}</select></label>`;
     } else {
       const over=Math.floor(s.balls/6),started=s.overBowlerNo===over,upcoming=started?over+1:over,last=started?s.overBowlerId:s.previousBowlerId,quota=E.FORMATS[kind].quota,ballsOf=id=>(s.bowling[i]?.find(x=>x.id===id)?.balls||0)+(started&&id===s.overBowlerId?6-s.balls%6:0);
       const legal=kind!=='tests'&&upcoming>=limit?[]:E.legalBowlers(kind,s.picks.filter(E.canBowl),ballsOf,last,upcoming).slice().sort((a,b)=>b.bwl-a.bwl);
-      if(legal.length)extra=`<div class="call-group"><h3>Bowler for over ${upcoming+1}</h3><div class="call-row"><button type="button" data-bowler="" aria-pressed="${!s.bowler&&s.bowler!==0}"><b>Auto</b><span>Best for the phase</span></button>${legal.map(p=>{const x=s.bowling[i]?.find(y=>y.id===p.id);return `<button type="button" data-bowler="${p.id}" aria-pressed="${s.bowler===p.id}"><b>${esc(p.n)}</b><span>${E.isSpin(p)?'Spin':'Pace'} ${p.bwl} · ${x?`${x.wickets}/${x.runs}`:'0/0'}${quota===Infinity?'':` · ${Math.floor((quota-ballsOf(p.id))/6)} left`}</span></button>`}).join('')}</div></div>`;
+      if(legal.length)choice=`<label><select data-call="bowler" aria-label="Bowler for over ${upcoming+1}"><option value="">Over ${upcoming+1}: best bowler</option>${legal.map(p=>{const x=s.bowling[i]?.find(y=>y.id===p.id);return `<option value="${p.id}" ${s.bowler===p.id?'selected':''}>${esc(p.n)} · ${E.isSpin(p)?'spin':'pace'} ${p.bwl} · ${x?`${x.wickets}/${x.runs}`:'0/0'}${quota===Infinity?'':` · ${Math.floor((quota-ballsOf(p.id))/6)} left`}</option>`}).join('')}</select></label>`;
     }
-    return `<section class="panel tactical captain-call"><div class="row"><h2>Captain’s call</h2><span class="pitch-tag">${esc(pitchOf().label)}</span></div><div class="plan-row" role="group" aria-label="${isBatUs?'Batting plan':'Bowling plan'}">${plans.map(([key,label,hint])=>`<button type="button" data-plan="${key}" aria-pressed="${current===key}"><b>${label}</b><span>${hint}</span></button>`).join('')}</div>${extra}<div class="actions">${kind==='tests'?'<button class="edit" data-session>Next day / innings</button>':''}${kind==='tests'&&isBatUs?`<button class="edit" data-declare ${s.balls===0?'disabled':''}>Declare innings</button>`:''}<button class="edit" data-quick>Instant result</button></div></section>`;
+    const skip=`<details class="mx-skip"><summary>Skip ahead</summary><div class="mx-menu"><button type="button" data-over>Next over</button><button type="button" data-moment>Key moment</button>${kind==='tests'?'<button type="button" data-session>Next day / innings</button>':''}${kind==='tests'&&isBatUs?`<button type="button" data-declare ${s.balls===0?'disabled':''}>Declare innings</button>`:''}<button type="button" data-quick>Instant result</button></div></details>`;
+    return `<div class="mx-plans" role="group" aria-label="${isBatUs?'Batting plan':'Bowling plan'}">${plans.map(([key,label,hint])=>`<button type="button" data-plan="${key}" aria-pressed="${current===key}"><b>${label}</b><span>${hint}</span></button>`).join('')}</div><div class="mx-act">${choice}${skip}</div>`;
   }
   function tossHTML(){
     const pitch=pitchOf(),fresh=!s.score.some(x=>x!==null),ours=s.firstBatTeam===s.team,rested=(s.rested||[]).map(n=>surname({n}));
     if(!fresh)return '';
     return `<div class="sx-toss"><p><b>${esc(pitch.label)}.</b> ${esc(pitch.note)} ${s.tossWon?'You won the toss.':`${esc(s.opp)} won the toss and chose to ${ours?'bowl':'bat'}.`}</p>${rested.length?`<p>${esc(s.opp)} rest ${esc(rested.join(', ').replace(/, ([^,]*)$/,' and $1'))}.</p>`:''}${s.tossWon?`<div class="sx-choice" role="group" aria-label="Toss decision"><button type="button" data-toss="bat" aria-pressed="${ours}">Bat first</button><button type="button" data-toss="field" aria-pressed="${!ours}">Bowl first</button></div>`:''}</div>`;
   }
+  function face(p,size=""){const A=typeof window!=="undefined"?window.CricketAvatar:null;return `<span class="mx-face ${size}">${A&&p?A.picture(p,window.cricketPortraits?.international?.[p.n],{mood:"still",whites:kind==="tests"}):''}</span>`}
+  function inPlay(name){return (s?.picks||[]).find(p=>p.n===name)||(s?.oppXI||[]).find(p=>p.n===name)||null}
+  const oversOf=balls=>`${Math.floor((balls||0)/6)}.${(balls||0)%6}`;
+  // The score bar: who is batting, the score, and the one number that matters now.
+  function scoreBar(i,target){
+    if(s.done)return [teamAt(0),teamAt(1)].map((t,k)=>{const played=[k,k+2].filter(n=>s.score[n]!=null);return `<div class="mx-final ${played.length>1?'many':''}"><b>${teamCode(t)}</b><strong>${played.map(n=>`${s.score[n]}/${s.wickets[n]}`).join(' & ')||'–'}</strong></div>`}).join('');
+    const runs=s.score[i]??0,left=limit*6-s.balls,lead=kind==="tests"?[0,2].reduce((n,k)=>n+(s.score[k]||0),0)-(s.score[1]||0):0;
+    const [label,value]=target!==null?["Need",kind==="tests"?`${Math.max(0,target-runs)}`:`${Math.max(0,target-runs)} off ${left}`]:kind!=="tests"?["Run rate",s.balls?(6*runs/s.balls).toFixed(2):"0.00"]:i===0?["Day",`${s.day} of 5`]:i===1?[lead>=0?"Trail by":"Lead by",Math.abs(lead)]:[lead>=0?"Lead by":"Trail by",Math.abs(lead)];
+    return `<div class="mx-team">${teamCode(teamAt(i))}</div><div class="mx-runs"><strong>${runs}/${s.wickets[i]??0}</strong><span>${oversOf(s.inningsBalls?.[i])} ov</span></div><div class="mx-need"><small>${label}</small><b>${value}</b></div>`;
+  }
+  function creaseHTML(i){
+    const xi=lineup(i),stats=s.batting?.[i]||[],bowler=(s.picks||[]).concat(s.oppXI||[]).find(p=>p.id===s.overBowlerId),fig=bowler&&s.bowling?.[i]?.find(x=>x.id===bowler.id),events=s.overEvents?.[i]||[],short=n=>window.MatchFX?.surname(n)||n;
+    const label=typeof window==="undefined"?n=>n:short, legal=events.filter(x=>x!=="Wd"&&x!=="Nb").length;
+    return `<div class="mx-bats">${(s.battingPair?.[i]||[0,1]).map((ix,n)=>{const p=xi[ix],x=p&&stats.find(y=>y.id===p.id);return p?`<div class="mx-bat ${n===0?'on':''}" ${n===0?'aria-label="On strike"':''}>${face(p)}<span class="mx-name">${esc(label(p.n))}</span><span><b>${x?.runs||0}</b> (${x?.balls||0})</span></div>`:''}).join('')}</div><div class="mx-over">${face(bowler)}<span class="mx-name">${bowler?`${esc(label(bowler.n))} ${fig?`${fig.wickets}/${fig.runs}`:'0/0'}`:'Bowler to come'}</span><span class="mx-balls" role="group" aria-label="This over">${events.map(x=>`<i class="${x==='W'?'W':x==='6'?'six':x==='4'?'four':x==='Wd'||x==='Nb'?'extra':''}">${x}</i>`).join('')}${'<i class="empty" aria-hidden="true"></i>'.repeat(Math.max(0,6-legal))}</span></div>`;
+  }
   function render() {
-    const expanded = [...(app.querySelectorAll?.("details") || [])].map((node) => node.open);
+    const fx=typeof window!=="undefined"?window.MatchFX:null;
+    // The last ball finishes before full time is shown.
+    if(s?.done&&!s.dashboard&&fx?.pending()){fx.after("done",render);return;}
+    const expanded = [...(app.querySelectorAll?.(".mx-card details") || [])].map((node) => node.open);
     const active = document.activeElement;
     const focusKey=["play","speed","ball","over","moment","plan","bowler","nextIn","toss","move","show","slotBy","pictures","pick","dashboardTab"].find(k=>active?.dataset?.[k]!==undefined), attr=focusKey&&"data-"+focusKey.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
     const focusTarget = active?.id ? `#${active.id}` : focusKey ? (active.dataset[focusKey]===""||focusKey==="pick"?`[${attr}]`:`[${attr}="${active.dataset[focusKey]}"]`) : null;
     document.body?.classList?.toggle("drafting",!s||!s.draftReady);
     document.body?.classList?.toggle("match-active",!!s&&!!s.draftReady&&!s.dashboard);
     if(s?.dashboard&&document.body?.classList?.contains?.("season-dashboard")===false)toTop();
+    if(!s||s.dashboard||!s.draftReady)document.body?.classList?.remove("card-open");
     document.body?.classList?.toggle("season-dashboard",!!s&&!!s.dashboard);
     const line =
       kind === "tests"
@@ -729,7 +749,7 @@
     if(roundNode)roundNode.textContent=heroRound;
     if(hintNode)hintNode.textContent=!s?`${line} · Historical fantasy squads; ratings are game values.`:!s.draftReady?`One keeper, five bowlers and at most four guests`:s.done?s.result:(kind==="tests"?`Day ${s.day} of 5 · two innings each · Declaration and draw remain in your hands.`:`${limit} overs · batting positions and bowling rotation matter`);
     if(progressNode)progressNode.innerHTML=!s?"":!s.draftReady?Array.from({length:11},(_,j)=>`<i class="${j<s.picks.length?'done':j===s.picks.length?'now':''}"></i>`).join(""):Array.from({length:kind==="tests"?3:5},(_,j)=>`<i class="${j<=s.round?'done':''}"></i>`).join("");
-    const matchContext=document.querySelector("#matchContext");if(matchContext)matchContext.textContent=s?`${s.stage} · ${s.done?'FULL TIME':kind==='tests'?`Day ${s.day} of 5 · Innings ${s.innings+1}`:`Innings ${s.innings+1} · ${Math.floor(s.balls/6)} overs`}`:"";
+    const matchContext=document.querySelector("#matchContext");if(matchContext)matchContext.textContent=s?`${s.stage} · ${s.done?'FULL TIME':kind==='tests'?`Day ${s.day} of 5 · Innings ${s.innings+1}`:`Innings ${s.innings+1}`}`:"";
     if (!s || !s.draftReady) {
       app.innerHTML = s ? draftHTML() : countryHTML();
       view.flip = false;
@@ -753,18 +773,24 @@
     for(const innings of s.batting||[])for(const line of innings){const stat=playerScores.get(line.id)||{id:line.id,name:line.name,runs:0,wickets:0};stat.runs+=line.runs||0;playerScores.set(line.id,stat);}
     for(const innings of s.bowling||[])for(const line of innings){const stat=playerScores.get(line.id)||{id:line.id,name:line.name,runs:0,wickets:0};stat.wickets+=line.wickets||0;playerScores.set(line.id,stat);}
     const pom=[...playerScores.values()].sort((a,b)=>b.runs+b.wickets*20-(a.runs+a.wickets*20))[0];
-    const liveXI=lineup(i),livePair=s.battingPair?.[i]||[0,1],liveBatters=livePair.map((ix,n)=>{const p=liveXI[ix],stat=p&&s.batting?.[i]?.find(x=>x.id===p.id);return p?`<div class="player-row ${n===0?'striker':''}"><span class="player-face">${portrait(p)}<b>${teamCode(p.country)}</b></span><b>${esc(p.n)}</b><span>${stat?.runs||0} <small>(${stat?.balls||0})</small></span>${n===0?'<small>STRIKER</small>':''}</div>`:''}).join(''),liveBowler=(s.picks||[]).find(p=>p.id===s.overBowlerId)|| (s.oppXI||[]).find(p=>p.id===s.overBowlerId),liveBowlStat=liveBowler&&s.bowling?.[i]?.find(x=>x.id===liveBowler.id),eventOver=Math.max(0,s.overEventNo?.[i]??Math.floor(s.balls/6)),required=target!==null&&kind!=="tests"?Math.max(0,target-(s.score[i]||0)):null,ballsLeft=kind!=="tests"?Math.max(0,limit*6-s.balls):null;
-    const liveCard=`<div class="live-details"><section class="panel liveinfo"><div class="section-title"><h2>At the crease</h2></div><div class="partnership"><span>Partnership</span><b>${livePair.reduce((sum,ix)=>{const p=liveXI[ix],stat=p&&s.batting?.[i]?.find(x=>x.id===p.id);return sum+(stat?.runs||0)},0)} <small>(${livePair.reduce((sum,ix)=>{const p=liveXI[ix],stat=p&&s.batting?.[i]?.find(x=>x.id===p.id);return sum+(stat?.balls||0)},0)})</small></b></div><div class="players">${liveBatters||'<p class="foot">The opening pair is ready.</p>'}</div><div class="bowling"><small>Bowling</small><div class="player-row"><span class="player-face">${liveBowler?portrait(liveBowler):''}<b>${liveBowler?teamCode(liveBowler.country):'BWL'}</b></span><b>${liveBowler?esc(liveBowler.n):'Bowler to be selected'}</b><span>${liveBowlStat?`${liveBowlStat.wickets}/${liveBowlStat.runs} (${Math.floor(liveBowlStat.balls/6)}.${liveBowlStat.balls%6})`:'0/0 (0.0)'}</span></div></div></section><div class="match-flow"><section class="panel over-panel"><div class="section-title"><h2>Latest delivery</h2><small>Over ${eventOver+1}</small></div><div class="balls" role="group" aria-label="Deliveries in over ${eventOver+1}">${(s.overEvents?.[i]||[]).map(x=>`<i class="delivery ${x==='W'?'W':x==='Wd'||x==='Nb'?'extra':''}">${x}</i>`).join('')}${Array.from({length:Math.max(0,6-(s.overEvents?.[i]||[]).length)},()=>'<i class="delivery delivery-empty" aria-hidden="true"></i>').join('')}</div><p class="live-commentary" aria-live="polite">${esc(s.logs?.[0]||'The innings is about to begin.')}</p></section></div></div>`;
-    const scorePanel=`<section class="panel"><div class="score"><div><div class="note">Innings ${i+1} · ${esc(bat)} batting</div><strong>${s.score[i]??0}/${s.wickets[i]??0}</strong><div>${Math.floor((s.inningsBalls?.[i]||0)/6)}.${(s.inningsBalls?.[i]||0)%6} overs · ${remaining}</div></div><div><b>${esc(s.team)}</b> v <b>${esc(s.opp)}</b><p class="note">${s.firstBatTeam===s.team?'You bat first':'Opponent bats first'}</p></div></div><div class="scoregrid">${inningsToShow.map(n=>`<div><span>${esc(teamAt(n))} · innings ${Math.floor(n/2)+1}</span><b>${s.score[n]===null?'—':`${s.score[n]}/${s.wickets[n]}`}</b><small>${Math.floor((s.inningsBalls?.[n]||0)/6)}.${(s.inningsBalls?.[n]||0)%6} overs · ${s.extras?.[n]||0} extras</small></div>`).join('')}</div></section>`;
-    const resultCard=s.done?`<section class="panel board completed-result ${s.champion?'champion':s.result.includes('win')?'won':'loss'}"><div class="result-heading"><div><small>${esc(s.stage)} · FULL TIME</small><h2>${esc(s.champion?`${s.team} are champions!`:s.result.split(/ (?=Group points|Series: |Series result)/)[0])}</h2>${kind!=='tests'&&s.stage==='Group stage complete'?`<p class="result-margin">${s.qualified?'Through to the semi-final':'Knocked out in the group stage'} · ${s.points} points</p>`:''}<p class="result-margin">${kind==='tests'?`Series ${s.series.wins}–${s.series.losses}–${s.series.draws} · ${s.day} days played.`:`${esc(teamAt(0))} ${s.score[0]}/${s.wickets[0]} · ${esc(teamAt(1))} ${s.score[1]}/${s.wickets[1]}`}</p></div></div><div class="final-scores">${inningsToShow.filter(n=>s.score[n]!==null).map(n=>`<div class="final-score-row"><span>${esc(teamAt(n))} · innings ${Math.floor(n/2)+1}</span><b>${s.score[n]}/${s.wickets[n]}</b><small>${Math.floor((s.inningsBalls?.[n]||0)/6)}.${(s.inningsBalls?.[n]||0)%6} ov</small></div>`).join('')}</div>${pom?`<div class="result-star"><small>PLAYER OF THE MATCH</small><b>${esc(pom.name)}</b><span>${pom.runs||0} run${pom.runs===1?'':'s'}${pom.wickets?` · ${pom.wickets} wicket${pom.wickets===1?'':'s'}`:''}</span></div>`:''}<div class="match-complete-actions">${kind==='tests'&&s.seriesNext?`<button class="primary" data-series-next>Play Test ${s.round+2} of 3</button>`:''}${kind!=='tests'&&s.nextGroup?'<button class="primary" data-group-next>Play next group fixture</button>':''}${kind!=='tests'&&s.stage==="Group stage complete"&&s.qualified?'<button class="primary" data-semi-next>Play the semi-final</button>':''}${kind!=='tests'&&s.stage==='Semi-final'&&s.round===1?'<button class="primary" data-next>Play the Final</button>':''}<button class="edit" data-dashboard-open>Season dashboard</button><button class="edit" ${tournamentOver()?'data-reset':'data-restart'}>Start a new draft</button></div></section>`:'';
-    const controls=s.done?'':captainPanel(i,isBatUs);
+    const star=pom&&inPlay(pom.name);
+    const resultCard=s.done?`<section class="completed-result ${s.champion?'champion':s.result.includes('win')?'won':'loss'}"><div><small>${esc(s.stage)} · Full time</small><h2>${esc(s.champion?`${s.team} are champions!`:s.result.split(/ (?=Group points|Series: |Series result)/)[0])}</h2><p>${s.champion?`${esc(s.result)} `:''}${kind==='tests'?`Series ${s.series.wins}–${s.series.losses}–${s.series.draws} · ${s.day} days played.`:s.stage==='Group stage complete'?`${s.qualified?'Through to the semi-final':'Knocked out in the group stage'} · ${s.points} points`:s.nextGroup?`${s.points} group points`:''}</p></div>${pom?`<div class="mx-star">${face(star,'large')}<div><small>Player of the match</small><b>${esc(pom.name)}</b><small>${pom.runs||0} run${pom.runs===1?'':'s'}${pom.wickets?` · ${pom.wickets} wicket${pom.wickets===1?'':'s'}`:''}</small></div></div>`:''}<div class="mx-ends">${kind==='tests'&&s.seriesNext?`<button class="mx-main" data-series-next>Play Test ${s.round+2} of 3</button>`:''}${kind!=='tests'&&s.nextGroup?'<button class="mx-main" data-group-next>Play next group fixture</button>':''}${kind!=='tests'&&s.stage==="Group stage complete"&&s.qualified?'<button class="mx-main" data-semi-next>Play the semi-final</button>':''}${kind!=='tests'&&s.stage==='Semi-final'&&s.round===1?'<button class="mx-main" data-next>Play the Final</button>':''}<button class="mx-choice" data-dashboard-open>Season</button><button class="mx-choice" ${tournamentOver()?'data-reset':'data-restart'}>Start a new draft</button></div></section>`:'';
     const moments=`<section class="panel"><h2>Key moments</h2><ul class="log">${s.logs.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Ready for the first ball.</li>'}</ul></section>`;
     const xiPanel=`<details class="panel"><summary>My XI · captain ${esc(s.picks.find(x=>s.captain!==null&&x.id===Number(s.captain))?.n||'not set')}</summary><p class="note">Batting positions are ordered top to tail · choose a captain for the team card.</p><label class="captain">Captain <select id="captain">${s.picks.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.id}" ${s.captain!==null&&Number(s.captain)===p.id?'selected':''}>${p.slot}. ${esc(p.n)} · ${esc(p.role)}</option>`).join('')}</select></label></details>`;
     const historyPanel=s.history?.length?`<details class="panel"><summary>Completed match record · ${s.history.length}</summary>${s.history.map(h=>`<p><b>${esc(h.stage)}</b> vs ${esc(h.opponent)} · ${esc(h.result)} · ${h.score.filter(x=>x!==null).join('–')}</p>`).join('')}</details>`:"";
-    const currentRunRate=s.balls?(6*(s.score[i]||0)/s.balls).toFixed(2):'0.00';
-    const scoreboard=`<section class="panel board match-board"><div class="live-score"><div class="score-teams"><div><small>${s.firstBatTeam===bat?'Batting first':'Batting'}</small><b>${esc(bat)}</b>${bat===s.team?'<span class="your-franchise">Your XI</span>':''}</div><span class="score-versus" aria-hidden="true">v</span><div><small>${target!==null?'Target':'Opposition'}</small><b>${esc(bat===s.team?s.opp:s.team)}${target!==null?` · ${target-1}`:''}</b></div></div><div class="scoreline"><strong>${s.score[i]??0}/${s.wickets[i]??0}</strong><span>${Math.floor((s.inningsBalls?.[i]||0)/6)}.${(s.inningsBalls?.[i]||0)%6} ov</span></div><p class="score-rates">${required!==null?`Need ${required} from ${ballsLeft} balls · RRR ${ballsLeft?(required*6/ballsLeft).toFixed(2):'–'}`:`Current run rate · ${currentRunRate}`}</p><div class="score-status">${esc(s.stage)} · ${esc(remaining)} · ${phase(Math.floor(s.balls/6))}</div><div class="actions"><button class="primary" data-play aria-pressed="${playing}">${playing?"Pause":"Play"}</button><button class="edit" data-speed aria-label="Playback speed ${playbackSpeed}×">${playbackSpeed}×</button><button class="edit" data-ball>Next ball</button><button class="edit" data-over>Next over</button><button class="edit" data-moment>Key moment</button></div></div></section>`;
-    app.innerHTML=`${s.done?resultCard:scoreboard+controls+liveCard}${moments}${xiPanel}${historyPanel}${groupTable}${opponentCard}<details class="panel"><summary>Full scorecards</summary>${scorecards}</details>`;
-    [...(app.querySelectorAll?.("details") || [])].forEach((node, index) => { node.open = !!expanded[index]; });
+    const pictures=typeof window!=="undefined"&&window.CricketAvatar?`<button type="button" data-pictures>${window.CricketAvatar.mode()==="photos"?"Show cartoons":"Show photos"}</button>`:'';
+    const go=`<div class="mx-act mx-go">${playing?'<button type="button" class="mx-main" data-play aria-pressed="true">Pause</button>':'<button type="button" class="mx-main" data-ball>Play ball</button><button type="button" class="small" data-play aria-pressed="false">Auto</button>'}<button type="button" class="small" data-speed aria-label="Playback speed ${playbackSpeed}×">${playbackSpeed}×</button></div>`;
+    const held=[".mx-score",".mx-now",".mx-tables"],node=q=>app.querySelector?.(q),before=held.map(q=>node(q)?.innerHTML),scrolled=node(".mx-card")?.scrollTop||0;
+    if(document.body?.dataset)document.body.dataset.format=kind;
+    fx?.setup({format:kind,player:inPlay,squad:team=>(team===s.team?s.picks:team===s.opp?s.oppXI:[]).slice().sort((a,b)=>b.ov-a.ov)});
+    app.innerHTML=`<div class="mx-score" role="group" aria-label="Score">${scoreBar(i,target)}</div><div class="mx-panel">${s.done?resultCard:`<div class="mx-now">${creaseHTML(i)}</div>${captainPanel(i,isBatUs)}${go}`}</div><aside class="mx-card" aria-label="Scorecard"><div class="mx-card-top"><h2>Scorecard</h2>${pictures}<button type="button" class="mx-close" data-card-close>Close</button></div><div class="mx-tables"><p class="mx-state">${esc(s.stage)} · ${esc(pitchOf().label)} · ${s.done?'Full time':`${esc(remaining)} · ${phase(Math.floor(s.balls/6))}`}</p>${scorecards}${moments}</div>${xiPanel}${historyPanel}${groupTable}${opponentCard}</aside>`;
+    // Keep the old numbers on screen until the ball has landed, so the score never gives it away.
+    if(fx&&!s.done&&before[0]!==undefined){
+      const after=held.map(q=>node(q)?.innerHTML),swap=list=>held.forEach((q,n)=>{const el=node(q);if(el&&list[n]!==undefined)el.innerHTML=list[n];});
+      if(fx.after("shown",()=>{if(!s?.done&&!s?.dashboard)swap(after);}))swap(before);
+    }
+    const card=node(".mx-card");if(card)card.scrollTop=scrolled;
+    [...(app.querySelectorAll?.(".mx-card details") || [])].forEach((node, index) => { node.open = !!expanded[index]; });
     if (focusTarget) app.querySelector?.(focusTarget)?.focus?.({preventScroll:true});
   }
   app.addEventListener("click", (e) => {
@@ -793,6 +819,9 @@
     if(e.target.closest("[data-live]")){s.dashboard=false;s.playMode="live";playing=true;save();render();toTop();schedulePlayback();return;}
     if(e.target.closest("[data-moments]")){stopPlayback();s.dashboard=false;s.playMode="moments";save();moment();toTop();return;}
     if(e.target.closest("[data-instant]")){stopPlayback();s.dashboard=false;s.playMode="instant";if(!s.score.some(x=>x!==null))s.tactic="auto";quickComplete();toTop();return;}
+    if(e.target.closest("[data-card-close]")){showCard(false);return;}
+    if(e.target.closest("[data-pictures]")){const A=window.CricketAvatar;A.setMode(A.mode()==="photos"?"cartoon":"photos");render();return;}
+    if(e.target.closest(".mx-skip summary")){stopPlayback();return;}
     if(e.target.closest("[data-play]")){playing=!playing;render();schedulePlayback();return;}
     if(e.target.closest("[data-speed]")){playbackSpeed=playbackSpeed===1?2:playbackSpeed===2?4:1;render();schedulePlayback();return;}
     if (e.target.closest("[data-ball]")) {stopPlayback();ball(s.tactic);}
@@ -820,7 +849,14 @@
   });
   app.addEventListener("change", (e) => {
     if (e.target.id === "captain") {s.captain=Number(e.target.value);save();}
+    const call=e.target.dataset?.call;
+    if(call){s[call==="next"?"nextIn":"bowler"]=e.target.value===""?null:Number(e.target.value);save();}
   });
+  function showCard(open){document.body.classList.toggle("card-open",open);(open?app.querySelector("[data-card-close]"):document.getElementById("matchCard"))?.focus();}
+  document.getElementById?.("matchCard")?.addEventListener("click",()=>{stopPlayback();showCard(true);});
+  document.addEventListener?.("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("card-open"))showCard(false);});
+  // Choosing a player pauses the match, so the list is not redrawn while it is open.
+  app.addEventListener("focusin",e=>{if(e.target.dataset?.call&&playing)stopPlayback();});
   document.getElementById?.("matchSeason")?.addEventListener("click",()=>{if(!s)return;stopPlayback();s.dashboard=true;s.dashboardTab="Season";save();render();});
   app.addEventListener("pointerdown", () => { touching = true; });
   if (typeof window !== "undefined") for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => { setTimeout(() => { touching = false; }, 0); });

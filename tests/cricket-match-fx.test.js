@@ -86,7 +86,7 @@ test("every ball fits in the gap at each speed", () => {
 function page() {
   let now = 0, frames = [], timers = [], calls = 0;
   const listeners = {}, byText = [];
-  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : /Gradient/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
   const node = (tag) => {
     const n = { tag, children: [], hidden: false, style: { setProperty() {} }, isConnected: true, clientWidth: 390, clientHeight: 312, attrs: {}, textContent: "", className: "",
       classList: { set: new Set(), add(c) { this.set.add(c); }, contains(c) { return this.set.has(c); }, toggle(c, on) { on ? this.set.add(c) : this.set.delete(c); } },
@@ -133,4 +133,19 @@ test("the event is never changed, and skipped balls are not animated", () => {
   assert.match(p.talk(), /80 for 2 after 8\.3 overs/);
   p.send("cricket:result", freeze({ format: "t20", winner: "Tie", won: false, text: "Match tied.", champion: false }));
   assert.match(p.talk(), /tie/i);
+});
+
+test("the score and result wait for the last ball to land", () => {
+  const p = page(), fx = p.window.MatchFX, seen = [];
+  p.send("cricket:ball", ball({ runs: 6, speed: 1 }));
+  assert.equal(fx.after("shown", () => seen.push("score")), true);
+  p.send("cricket:result", { format: "t20", winner: "South Africa", won: true, text: "South Africa win by 4 wickets.", champion: false });
+  assert.equal(fx.pending(), true);
+  assert.equal(fx.after("done", () => seen.push("result")), true);
+  assert.deepEqual(seen, []);
+  for (let i = 0; i < 60; i++) p.step(50);
+  assert.deepEqual(seen, ["score", "result"]);
+  assert.match(p.talk(), /win by 4 wickets/);
+  assert.equal(fx.after("shown", () => seen.push("now")), false);
+  assert.equal(seen.at(-1), "now");
 });
