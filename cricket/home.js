@@ -141,6 +141,7 @@
       localStorage.setItem("cricket-last", JSON.stringify({ game: target.dataset.game, at: Date.now() }));
     } catch {}
   }
+  link.addEventListener("click", () => { try { window.CricketStats?.track("continue", { to: link.dataset.game }); } catch {} });
   document.addEventListener("click", remember);
   document.addEventListener("auxclick", event => { if (event.button === 1) remember(event); });
   // Coming back with the Back button can restore an old copy of the page.

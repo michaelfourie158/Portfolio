@@ -267,7 +267,7 @@ function menu(){
  while(hist.some(x=>x.day===day(Date.now()-(offset+streak)*86400000)))streak++
  const drafting=!s.game,hidden=s.hiddenRound||mode==='daily'&&s.daily?.hideRatings&&team().length<11
  popup('Menu',`<div class=sa-menu><a href="${pathHome}" ${mode==='practice'?'aria-current=page':''}>Practice</a><a href="${pathHome}?daily=1" ${mode==='daily'?'aria-current=page':''}>Daily challenge${streak?` · ${streak} day streak`:''}</a><button type=button data-act=invite ${mode==='friend'?'aria-current=page':''}>Challenge a friend</button><button type=button data-click=rules>How to play</button>
-<div class=sa-grid><button type=button data-act=board>Leaders</button><button type=button data-act=records>Records</button><button type=button data-click=ranking>Player ranks</button>${drafting?`<button type=button data-click=s-show ${hidden?'disabled':''}>${hidden?'Ratings hidden':s.show?'Hide ratings':'Show ratings'}</button>`:''}${drafting&&s.hand.length?'<button type=button data-act=compare>Compare these five</button>':''}${drafting?'<button type=button data-click=edit>Edit team</button>':''}<button type=button data-act=photos>Your player photos</button><button type=button data-click=playOffline>Play offline</button><a href="/cricket/">All cricket games</a><a href="https://moneymzansi.co.za/privacy/">Privacy</a><a href="https://moneymzansi.co.za/sa20/">Old site and saved links</a></div>
+<div class=sa-grid><button type=button data-act=board>Leaders</button><button type=button data-act=records>Records</button><button type=button data-click=ranking>Player ranks</button>${drafting?`<button type=button data-click=s-show ${hidden?'disabled':''}>${hidden?'Ratings hidden':s.show?'Hide ratings':'Show ratings'}</button>`:''}${drafting&&s.hand.length?'<button type=button data-act=compare>Compare these five</button>':''}${drafting?'<button type=button data-click=edit>Edit team</button>':''}<button type=button data-act=photos>Your player photos</button><button type=button data-click=playOffline>Play offline</button><a href="/cricket/">All cricket games</a><a href="/cricket/privacy/">Privacy</a><a href="https://moneymzansi.co.za/sa20/">Old site and saved links</a></div>
 ${mode==='daily'?'':'<button type=button class=sa-restart data-click=resetAsk>Restart</button>'}<p>Unofficial SA20 game by Michael Fourie, first made for MoneyMzansi. Player pool 2023–2027.</p></div>`)
 }
 function playOffline(){
@@ -298,6 +298,7 @@ function pick(id,i){
  if(!team().length){document.getElementById('intro')?.remove?.();trackGame('draft_start')}
  if(team().length===10)trackGame('draft_complete')
  if(locked)s.positionsByPick?.push(i)
+ track('pick',{player:p.n,tier:P1?.tierOf(p).key,pick:team().length+1,slot:i+1})
  s.trace?.push(id);s.blind=(s.blind??true)&&!s.show;s.last=p.n;s.xi[i]=p;modal.close();s.hand=[]
  if(P1&&s.engine>=4){s.theme=null;s.eventKey=null;s.roundRerolls=0;s.discarded=[];s.heldId=null;s.mystery=null;if(team().length===11){s.offerMeta=null;s.hiddenRound=false;if(s.daily?.hideRatings)s.show=true}}
  deal();render();window.scrollTo(0,0)
@@ -346,6 +347,8 @@ function rules(){popup('How to play',`<button class=edit data-click="guide" data
 function resetAsk(){if(mode==='daily'){location.href=pathHome;return}popup('Restart the draft?',`<p>This clears your current draft and season. Your personal best stays saved.</p><button class=primary data-click="restart">Start fresh</button><button class=edit data-click="modal-close">Keep playing</button>`)}
 function restart(){
  if(mode!=='practice')return false
+ const live=g()?.live!=null,from=!s.game?'draft':g().cursor===46?'over':live?'match':'season'
+ count(S=>{if(live)S.match.leave('sa20');S.match.drop('sa20')});track('restart',{from})
  return replayTransaction(()=>{
   document.getElementById('oldnote')?.remove();clearTimeout(timer);tab=0
   const {name,color,show,drawSeed}=s
@@ -576,8 +579,20 @@ if(mode==='daily'&&P1){
 }
 let storageKey=key+(mode==='practice'?'':mode==='daily'?'.'+dateKey:(invite.engine===4?'.friend.v4.':invite.engine===3?'.friend.v3.':'.friend.')+invite.seed)
 const params=new URLSearchParams(location.search)
+// Anonymous counts (../stats.js). They only watch, so an error here can never reach the game.
+const count=fn=>{try{if(window.CricketStats)fn(window.CricketStats)}catch{}}
+const track=(name,props)=>count(S=>S.track(name,{play:mode,...props}))
+const seasonResult=game=>match(45).win===0?'champion':mine(game.games[45])?'runner_up':game.games.slice(42,45).some(mine)?'semi':'group'
 function trackGame(event,extra={}){
- try{window.gtag?.('event','sa20_'+event,{game_mode:mode,...extra})}catch{}
+ if(['draft_start','draft_complete','season_start','leaderboard_published'].includes(event))track(event)
+ else if(event==='reroll')track(event,{hold:extra.kind==='hold',left:s.left})
+ else if(event==='season_complete')track(event,{result:seasonResult(g()),format:'sa20'})
+ else if(event==='title')track(event,{format:'sa20'})
+ else if(event==='share')track(event,{kind:extra.method})
+ else if(event==='match_start')count(S=>{
+  const game=g(),i=game.cursor
+  S.match.start('sa20',`${s.drawSeed}-${game.seed}-${i}`,{mode:game.phase2?.mode||game.matchInputs?.[i]?.mode||'live',format:'sa20',stage:game.games[i].stage?'playoff':'season',play:mode,sound:localStorage.getItem('cricket-fx-sound')==='1'?'on':'off',pictures:art()?.mode()||'cartoon'})
+ })
 }
 function trackPlayTime(){
  if(typeof window.gtag!=='function')return
@@ -1227,7 +1242,7 @@ async function recoverDailyRank(game){
  dailyRankRequested=true
  try{
   const alias=await publicAlias(id)
-  const res=await fetch('/cricket/cricket/sa20/api/board?period=daily')
+  const res=await fetch('/cricket/sa20/api/board?period=daily')
   if(!res.ok||dateKey!==day())return
   const {rows}=await res.json()
   const result=summaryData()
@@ -1242,7 +1257,7 @@ async function publishDaily(){
  const status=text=>{const el=$('dailyPublish');if(el)el.textContent=text}
  status('Publishing your daily result…')
  try{
-  const res=await fetch('/cricket/cricket/sa20/api/board?period=daily',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:dateKey,id:boardID(),nickname:readLocal(key+'.nickname',''),engine:game.engine,positionsByPick:s.positionsByPick,trace:s.trace,xi:game.sides[0],home:game.home})})
+  const res=await fetch('/cricket/sa20/api/board?period=daily',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:dateKey,id:boardID(),nickname:readLocal(key+'.nickname',''),engine:game.engine,positionsByPick:s.positionsByPick,trace:s.trace,xi:game.sides[0],home:game.home})})
   if(!res.ok)throw Error()
   const data=await res.json()
   game.submitted=true;save();trackGame('leaderboard_published');status('Your daily result is on the leaderboard.')
@@ -1263,7 +1278,7 @@ async function board(period='daily',posting=false,nickname=''){
  try{
  const id=boardID(),alias=await publicAlias(id)
  const opt=posting?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:dateKey,id,nickname:nickname.trim().slice(0,24),engine:g().engine,positionsByPick:s.positionsByPick,trace:s.trace,xi:g().sides[0],home:g().home})}:{}
- const res=await fetch('/cricket/cricket/sa20/api/board?period='+period,opt)
+ const res=await fetch('/cricket/sa20/api/board?period='+period,opt)
  if(!res.ok)throw Error()
  const data=await res.json()
  if(posting&&!g().submitted){g().submitted=true;save();trackGame('leaderboard_published')}
@@ -1785,7 +1800,7 @@ function restoreXiOrder(){
 function manageCaptain(id){
  if(!canManage())return
  id=Number(id);if(!s.xi.some(p=>p.id===id))return
- s.captain=id;g().captain=id;save();render();manageXi()
+ s.captain=id;g().captain=id;track('captain',{player:pool[id].n});save();render();manageXi()
 }
 function manageHome(v){
  if(!canManage())return
@@ -1960,7 +1975,7 @@ function seasonHTML(){
 let only=true,metric='r'
 function fixtures(){
  const a=g()
- const upcoming=(f,i)=>{const now=i===a.cursor;return `<li class="${now?'sx-upcoming':''}"><div class=sa-result>${chip('',now?'▶':'')}<span><b>${mine(f)?'v '+name(f.h||f.a):name(f.h)+' v '+name(f.a)}</b><small>${label(f)} · ${venues[f.h||a.home]}</small>${now?`<button type=button class=dx-go data-click=${a.live===null?'playLive':'resumeMatch'}>${a.live===null?'Play match':'Resume match'}</button>`:''}</span></div></li>`}
+ const upcoming=(f,i)=>{const now=i===a.cursor;return `<li class="${now?'sx-upcoming':''}"><div class=sa-result>${chip('',now?'▶':mine(f)?f.h?'A':'H':'')}<span><b>${mine(f)?'v '+name(f.h||f.a):name(f.h)+' v '+name(f.a)}</b><small>${label(f)} · ${venues[f.h||a.home]}</small>${now?`<button type=button class=dx-go data-click=${a.live===null?'playLive':'resumeMatch'}>${a.live===null?'Play match':'Resume match'}</button>`:''}</span></div></li>`}
  return `<section class="sx-panel sx-narrow"><div class=sa-head><h2>Fixtures</h2><button type=button data-click=only>${only?'Show all':'My matches'}</button></div><ol class=sx-results>${a.games.map((f,i)=>only&&!mine(f)?'':i<a.cursor?resultRow(i):upcoming(f,i)).join('')}</ol></section>`
 }
 function numbers(){
@@ -2077,6 +2092,7 @@ function answerSmallDecisions(){
 function setPlan(value){
  const game=g(),state=game?.phase2,frame=liveMatch?.frames[game?.live]
  if(!state||!frame)return
+ count(S=>S.match.plan('sa20',frame.x.t===0?'bat':'bowl',value))
  if(frame.x.t!==0){state.bowlPlan=value;save();paintLive();return}
  state.queuedIntent={value,innings:frame.index};changeBattingApproach()
 }
@@ -2126,6 +2142,7 @@ function skipInnings(){
  skipped=true
  const game=g(),state=game?.phase2,frame=liveMatch?.frames[game?.live]
  if(!game||game.live==null||!liveMatch||!frame)return
+ count(S=>S.match.skip('sa20','session'))
  if(state){
   const index=frame.index
   const m=runOn(state,x=>{x.pendingId=null;x.stopAfterInnings=index;x.autoThroughInnings=index})
@@ -2203,6 +2220,7 @@ function jump(end=false){
  const game=g()
  if(end)skipped=true
  if(game?.live==null||!liveMatch)return
+ count(S=>S.match.skip('sa20',end?'instant':'over'))
  if(PHASE2_PRACTICE_ENABLED&&game.phase2){
   if(end)finishPhase2Automatically()
   else if(resumeAfterInningsSkip())return
@@ -2229,7 +2247,7 @@ function completeMatch(i){
  const context=matchTracking(game)
  trackGame('match_complete',context)
  if(context.match_number===1)trackGame('first_match_complete')
- clearTimeout(timer);timer=null;playbackToken++;userPaused=false;paused=false;game.live=null;liveMatch=null;game.cursor=i+1;game.report=i;tab=0;advance();window.scrollTo(0,0)
+ clearTimeout(timer);timer=null;playbackToken++;userPaused=false;paused=false;game.live=null;liveMatch=null;game.cursor=i+1;game.report=i;tab=0;count(S=>S.match.end('sa20',match(i).win===0?'won':'lost',{xi:team().map(p=>p.n)}));advance();window.scrollTo(0,0)
  return true
 }
 function nextGame(){
@@ -2362,6 +2380,7 @@ function sendBall(m,f,pos){
  const isNew=sentBall!==null&&sentBall!==id&&frame.lastEvent!=null&&before?.index===frame.index&&before.deliveryId!==frame.deliveryId,quiet=skipped
  sentBall=id;skipped=false
  if(!isNew||quiet)return
+ count(S=>S.match.ball('sa20',true,speed))
  const event=frame.lastEvent,old=before.x,extra=event==='Wd'||event==='Nb',out=event==='W'?x.bats.find((b,i)=>b.out&&!old.bats[i].out):null,bat=out||x.bats[before.str],bowl=x.bowl[frame.bi],how=out?out.out:''
  let free=pos-1;while(free>0&&m.frames[free].index===frame.index&&(m.frames[free].lastEvent==='Wd'||!m.frames[free].lastEvent))free--
  const max=x.superOver?6:120
@@ -2513,9 +2532,9 @@ function interact(event){
  case 'keepRedraw': {keepRedraw(Number(args[0]));break}
  case 'brief': {brief();break}
  case 'roundInfo': {popup('This round',`<p class=dx-round>${roundLines(s.offerMeta)}</p>`);break}
- case 'menu': {menu();break}
+ case 'menu': {track('menu');menu();break}
  case 'playOffline': {playOffline();break}
- case 'pictures': {art()?.setMode(args[0]);render();break}
+ case 'pictures': {art()?.setMode(args[0]);track('pictures',{mode:args[0]});render();break}
  case 'briefing': {popup('Match briefing',preMatchBrief());break}
  case 'report': {const i=Number(args[0]);popup(label(g().games[i]),matchReport(i));break}
  case 's-show': {if(s.hiddenRound)break;s.show=!s.show;if(s.show&&team().length)s.blind=false;modal.close();render();document.querySelector('.dx-menu')?.focus();break}
@@ -2529,7 +2548,7 @@ function interact(event){
  case 'selectColor': {selectColor(el,val);break}
  case 'rankRows': {rankRows();break}
  case 'restart': {restart();break}
- case 's-captain': {s.captain=Number(el.value);save();break}
+ case 's-captain': {s.captain=Number(el.value);track('captain',{player:pool[s.captain]?.n});save();break}
  case 's-home': {s.home=Number(el.value);save();break}
  case 'manageXi': {manageXi();break}
  case 'moveXi': {moveXi(Number(args[0]),Number(args[1]));break}
@@ -2545,7 +2564,7 @@ function interact(event){
  case 'share': {trackGame('share_open');share();break}
  case 'only': {only=!only;render();break}
  case 'metric': {metric=el.value;render();break}
- case 'tab': {tab=Number(args[0]);render();break}
+ case 'tab': {tab=Number(args[0]);track('tab',{tab:['Season','Fixtures','Stats','My XI'][tab]});render();break}
  case 'popup': {const p=pool[Number(args[0])];popup(p.n,profile(p)+details(p));break}
  case 'nextGame': {nextGame();break}
  case 'paused': {userPaused=!userPaused;paused=userPaused;paintLive();scheduleTick();break}
@@ -2558,7 +2577,7 @@ function interact(event){
  case 'jump': {jump();break}
  case 'switchMode': {switchPhase2Mode();break}
  case 'skipInnings': {skipInnings();break}
- case 'end': {jump(true);break}
+ case 'end': {if(modal.open)modal.close();jump(true);break}
  case 'seasonReturn': {seasonReturn();break}
  case 'confirmSeasonReturn': {confirmSeasonReturn();break}
  case 'resumeMatch': {resumeMatch();break}
@@ -2566,6 +2585,8 @@ function interact(event){
  }
 }
 for(const type of ['click','change','submit','input'])document.addEventListener(type,interact)
+// The sound button belongs to match-fx.js, which has already updated it by now.
+document.addEventListener('click',e=>{const b=e.target.closest?.('.fx-sound');if(b)track('sound',{on:b.getAttribute('aria-pressed')==='true'?'on':'off'})})
 // A queued close event may belong to a previous player.
 modal.addEventListener('close',()=>{if(!modal.open){resetDialog();focusBack(opener)}})
 modal.addEventListener('cancel',resetDialog)

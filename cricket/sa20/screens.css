@@ -59,6 +59,9 @@ body:is(.drafting,.season-dashboard):not(.nopicks):not(.show-offline) .offline-s
 .sx-side .toon-frame:has(.toon-photo) .toon{visibility:hidden}
 .sx .sx-codes{margin-top:2px}
 .sx .sx-toss{margin-bottom:2px}
+.sx .sx-side{background:color-mix(in srgb,var(--kit) 55%,#04120f)}
+.sa-links>:last-child:nth-child(odd){grid-column:1/-1}
+@media(min-width:900px){.sa-links>:last-child:nth-child(odd){grid-column:auto}}
 .sa-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .dx .sa-links :is(button,a),.dx .sa-head button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;border-radius:10px;background:var(--night);color:#fff;text-align:center;text-decoration:none;font:700 15px/1.15 var(--body-font)}
 .sx-verdict p{flex:1;font-size:14px}

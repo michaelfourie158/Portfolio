@@ -8,12 +8,11 @@ SA20 XI is the original and has the most features. T20, ODI and Tests share a se
 Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you finish work (see CLAUDE.md).
 
 ## Where things stand
-- `main` is the live site and holds everything built so far, published and checked on 23 December. All 61 tests pass on it.
-- Start new work on a fresh branch from `main`.
-- The step 3 session is finished. Its work is all on `main`.
+- `main` is the live site. It has everything up to the season screens, published on 23 December.
+- `claude/cricket-sa20-look` holds the SA20 screens, the leaderboard fix and analytics, finished and tested but **not published**. It waits for Michael's go-ahead and his `STATS_KEY` secret.
 
 ## Next step
-SA20's draft and season screens in the new look. See "SA20 draft and season screens" under Handover notes.
+Publish `claude/cricket-sa20-look` once Michael agrees (see "Publishing the analytics" under Handover notes). After that, "A feel for each format".
 
 ## 1. Fix what was broken (published 23 December 2026)
 - [x] Tactics no longer win every match
@@ -50,7 +49,8 @@ SA20's draft and season screens in the new look. See "SA20 draft and season scre
 - [x] Our own copies of 132 player photos, with credits at `/cricket/photos/`
 - [ ] Photos for the other 28 players (Wikimedia asked us to slow down)
 - [x] SA20 match screen in the new look
-- [ ] SA20 draft and season screens in the new look
+- [x] SA20 draft and season screens in the new look (`cricket/sa20/screens.css`), not published yet
+- [ ] SA20 players get their own cartoon faces
 
 ## 4. A feel for each format
 - [ ] T20: powerplay and death-over calls
@@ -72,11 +72,12 @@ SA20's draft and season screens in the new look. See "SA20 draft and season scre
 - [x] 404 page and redirects checked on the live site (they only work on Cloudflare)
 - [ ] Speed and accessibility check on a real phone
 
-## Analytics (asked for by Michael, not started)
-- [ ] Decide the setup: our own events in Cloudflare, or a ready-made tool
-- [ ] Record what players do in all four games
-- [ ] Private dashboard for Michael
-- [ ] Privacy note on the site
+## Analytics (built, not published yet)
+- [x] Decide the setup: our own events in Cloudflare (Michael agreed, 23 December)
+- [x] Record what players do in all four games (`cricket/stats.js`)
+- [x] Private dashboard for Michael (`/cricket/stats/`), with "Don't count me here"
+- [x] Privacy note on the site (`/cricket/privacy/`)
+- [ ] Michael adds the `STATS_KEY` secret, then check saving on the real database
 
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
@@ -99,13 +100,13 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - It listens to `cricket:ball` and `cricket:result`. `tests/cricket-events.test.js` checks their format.
 - Untested on a real phone: sound, vibration and speed.
 
-### SA20 draft and season screens (next)
-- The screens are in `cricket/sa20/game.js`, with styles in `game.css`. Reuse the look of `draft.css` and `season.css`.
-- Do not change its engine, random numbers or ratings: the leaderboard replays Daily seasons. `tests/cricket-sa20-screen.test.js` fails if they change.
-- SA20 has more in its draft than the others: credits, redraw, Hold + Reroll, Compare, Challenge, Leaders and Records. Keep all of it reachable, but move the less used parts into a menu.
+### SA20 draft and season screens
+- Built from the `dx-` and `sx-` classes in `draft.css` and `season.css`, plus `sa20/screens.css` for what only SA20 has (`sa-`). Less used parts are in the menu.
+- Do not change its engine, random numbers or ratings: the leaderboard replays Daily seasons. `tests/cricket-sa20-screen.test.js` fails if they change. The unused `colors` in `game.js` stays, because it shares the checked line.
 - Any new shared file it loads must also go into `sa20/sw.js`, or offline play breaks.
 - All SA20 players share one cartoon face. Giving them their own means adding looks to `avatars.js`.
-- Not checked yet: that a finished Daily season saves to the leaderboard. The database answers, but nobody has published a score.
+- The leaderboard never received scores on the live site, because `game.js` called `/cricket/cricket/sa20/api/board`. Fixed here, and checked against the real `board.js` with a local database.
+- SA20's photos load from the SA20 site's servers and we have no licence noted for them. They now only show when someone taps Photos.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.
@@ -120,13 +121,16 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - Result cards: an image to share after a match or trophy.
 
 ### Analytics
-- Michael wants very detailed analytics, to see what users do.
-- Questions it should answer: which games get played, where people stop (country, draft, season, match, result), which players and tactics they pick, how long matches last, live match or instant result, Skip ahead and speed, sound, Cartoon or Photos, whether people come back, phone or desktop, and errors.
-- Nothing is recorded today. SA20 has old Google Analytics hooks (`window.gtag` around line 488 of `cricket/sa20/game.js`, `sa20_` event names), but no page loads the Google script, so they do nothing. Reuse those spots for the new events.
-- `play.js` already sends `cricket:ball` and `cricket:result`, a good place to start. SA20 needs its own hooks, without touching its engine.
-- Suggested, not agreed: a small `functions/` endpoint storing events in a Cloudflare database, with a private dashboard. Send events in small batches, and never let a failed request affect a game.
-- Collect no names, IP addresses or typed text. Michael's site is South African, so check POPIA (and GDPR for European visitors) before adding any ID that recognises returning players.
-- Worth doing early, so the results can guide the later steps.
+- `cricket/stats.js` sends batches to `functions/cricket/api/events.js`, one row per batch in the `cricket_events` table of `SA20_DB`. The table creates itself. `functions/cricket/api/stats.js` adds up the numbers for the dashboard, and only answers with the right `STATS_KEY`.
+- New event or detail: add it to the `EVENTS` list in `events.js`, or it is dropped. Keep `/cricket/privacy/` true when it changes.
+- Nothing recognises a returning player: the device sends only a label such as "this-week". No IP addresses, names or typed text. Records go after 180 days.
+- Not counted: localhost, automated browsers (so not our Playwright checks), Do Not Track, and anyone who switched it off.
+- Limits: 10,000 batches a day, because the free database is shared with the leaderboard. A long period with lots of traffic may be too slow for the free plan; adding up each day once would fix that.
+
+### Publishing the analytics
+1. Michael adds `STATS_KEY` (a secret of 16 or more characters) to the Pages project in Cloudflare, for Production, before the publish. A later change needs a new deploy.
+2. Push `main`, wait for the `?v=` numbers to change, then run both playthroughs.
+3. Send one test batch, check the dashboard shows it, and tell Michael.
 
 ### Accounts and career mode
 - Saves are in the browser only: `cricket-<t20|odi|tests>-save-v1`, `cricket-trophies` and SA20's own keys. Accounts should import them.
@@ -135,10 +139,11 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 
 ### Checking work
 - Tests: `for f in tests/cricket-*.test.js; do node --test $f & done; wait`
-- Browser: `node tests/tools/cricket-playthrough.js` plays all three shared games at four screen sizes.
+- Browser: `node tests/tools/cricket-playthrough.js` plays all three shared games at four screen sizes, and `node tests/tools/cricket-sa20-playthrough.js <folder>` does the same for SA20.
 - After publishing, the live site can serve old files for a minute. Check the `?v=` numbers, then run the playthrough against https://michaelfourie.co.za.
 
 ## Waiting on Michael
 - [ ] Play a full match on a phone, with sound and vibration on
-- [ ] Finish an SA20 Daily season and check the score reaches the leaderboard
+- [ ] Agree to publish, and add the `STATS_KEY` secret in Cloudflare
+- [ ] After publishing: finish an SA20 Daily season and check the score reaches the leaderboard
 - [x] Connect the SA20 leaderboard in Cloudflare (`SA20_DB`)
