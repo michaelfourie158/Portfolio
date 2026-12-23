@@ -3,7 +3,17 @@
 Goal: make michaelfourie.co.za/cricket exciting and easy to play on phone and desktop.
 SA20 XI is the original and has the most features. T20, ODI and Tests share a second game.
 
+**Start here:** read "Where things stand" and "Next step" below, then `DESIGN.md`.
+
 Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you finish work (see CLAUDE.md).
+
+## Where things stand
+- `main` is the live site: match screen in all four games, home screen, card draft, trophies and photos.
+- `claude/cricket-new-look` is `main` plus the season screens and a fix for long overs on phones. Merge it when Michael agrees to publish. All 61 tests pass on it.
+- The step 3 session is finished. Its work is all on `main`.
+
+## Next step
+SA20's draft and season screens in the new look. See "SA20 draft and season screens" under Handover notes.
 
 ## 1. Fix what was broken (published 23 December 2026)
 - [x] Tactics no longer win every match
@@ -25,7 +35,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] Commentary and wagon wheel
 - [~] Sound and vibration (built, not yet tried on a real phone)
 - [x] Load the animations on the T20, ODI and Test pages
-- [ ] Whole match on one phone screen
+- [x] Whole match on one phone screen
+- [ ] Michael watches a full match on his phone and says how it feels
 - [x] Same animations in SA20, with fewer interruptions (about 5 stops in a live match)
 
 ## New look (see DESIGN.md)
@@ -34,8 +45,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] Match screen in the new look (`match.css`, `match-fx.js`), published 23 December
 - [x] Draft with flipping player cards (`cricket/draft.css`, draft part of `play.js`)
 - [x] Home screen with Continue and trophies (`cricket/index.html`, `home.css`, `home.js`)
-- [ ] Season, fixtures and stats screens in the new look
-- [x] Cartoon/Photos switch in the draft
+- [x] Season, fixtures, stats and My XI screens (`cricket/season.css`, season part of `play.js`), not published yet
+- [x] Cartoon/Photos switch in the draft and season screens
 - [x] Our own copies of 132 player photos, with credits at `/cricket/photos/`
 - [ ] Photos for the other 28 players (Wikimedia asked us to slow down)
 - [x] SA20 match screen in the new look
@@ -60,5 +71,50 @@ Accounts come first, so a long career can't be lost with a cleared browser. Play
 - [ ] Career mode: several seasons with one team or player
 - [ ] Decide what a career is: running a team, or being one player
 
+## Handover notes
+How Michael likes to work: plain language, honest opinions rather than agreement, efficient without losing quality. Use Sonnet for well-described building work, and keep design choices, balance, tricky bugs, merges and final checks on the main model. Look at every screen before calling it done.
+
+### Season screens (T20, ODI, Tests)
+- Classes start with `sx-` and sit under `.dx.sx`. Everything shown is read from the save, and nothing extra is tracked, so Stats covers only the current or last match. Totals across a tournament would need new tracking in the save.
+- Restart lives in the menu. The dialog focuses "Keep playing", so it isn't easy to wipe a team by accident.
+- Test screens use the same green as the others. `DESIGN.md` suggests cream for Tests, and that is still open.
+
+### Match screen (all four games)
+- `match.css` (classes `mx-`, only under `body.match-active`), `match-fx.js` and `match-fx.css`. `#matchFx` must stay in `<main>`, before `#app` (`#choices` in SA20).
+- It listens to `cricket:ball` and `cricket:result`. `tests/cricket-events.test.js` checks their format.
+- Untested on a real phone: sound, vibration and speed.
+
+### SA20 draft and season screens (next)
+- The screens are in `cricket/sa20/game.js`, with styles in `game.css`. Reuse the look of `draft.css` and `season.css`.
+- Do not change its engine, random numbers or ratings: the leaderboard replays Daily seasons. `tests/cricket-sa20-screen.test.js` fails if they change.
+- SA20 has more in its draft than the others: credits, redraw, Hold + Reroll, Compare, Challenge, Leaders and Records. Keep all of it reachable, but move the less used parts into a menu.
+- Any new shared file it loads must also go into `sa20/sw.js`, or offline play breaks.
+- All SA20 players share one cartoon face. Giving them their own means adding looks to `avatars.js`.
+- Not checked yet: that a finished Daily season saves to the leaderboard. The database answers, but nobody has published a score.
+
+### Photos
+- `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.
+- 28 legends have none and show as cartoons. Wikimedia limited our requests, so wait, then use few, batched requests.
+
+### A feel for each format
+- T20: powerplay and death-over decisions. ODI: building an innings, so early wickets matter. Tests: a pitch that wears, a new ball, follow-on.
+- Rules belong in `engine.js`. `tests/cricket-balance.test.js` checks that no single tactic wins everything, so run it after every rule change.
+
+### Reasons to come back
+- Daily for every format: the same teams and seed for everyone each day. SA20's server replays the season to check a score. T20, ODI and Tests would need the same before they get a leaderboard.
+- Result cards: an image to share after a match or trophy.
+
+### Accounts and career mode
+- Saves are in the browser only: `cricket-<t20|odi|tests>-save-v1`, `cricket-trophies` and SA20's own keys. Accounts should import them.
+- Cloudflare already has a database (`SA20_DB`), so accounts can probably use the same setup.
+- Leaning towards running a team over several seasons, because the draft and tactics already work that way. Michael decides.
+
+### Checking work
+- Tests: `for f in tests/cricket-*.test.js; do node --test $f & done; wait`
+- Browser: `node tests/tools/cricket-playthrough.js` plays all three shared games at four screen sizes.
+- After publishing, the live site can serve old files for a minute. Check the `?v=` numbers, then run the playthrough against https://michaelfourie.co.za.
+
 ## Waiting on Michael
+- [ ] Play a full match on a phone, with sound and vibration on
+- [ ] Finish an SA20 Daily season and check the score reaches the leaderboard
 - [x] Connect the SA20 leaderboard in Cloudflare (`SA20_DB`)
