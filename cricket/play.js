@@ -26,6 +26,9 @@
     ],
     key = "cricket-" + kind + "-save-v1",
     app = document.querySelector("#app");
+  // Anonymous counts (stats.js). Never allowed to affect the game.
+  const stats = fn => { try { const S = typeof window !== "undefined" && window.CricketStats; if (S) fn(S); } catch {} };
+  const track = (name, props) => stats(S => S.track(name, props));
   let poolCache = null, poolTeam = null;
   let s = load();
   // What is on show in the draft. Not saved: a reload starts at the first card.
@@ -136,6 +139,7 @@
       draft: freshDraft(),
     };
     makeOffers();
+    track("country",{team:name}); track("draft_start");
     s.groupOpps=teams.filter(t=>t!==name).sort(()=>rnd()-.5).slice(0,3);
     s.table=Object.fromEntries([name,...s.groupOpps].map(t=>[t,{team:t,p:0,w:0,d:0,l:0,pts:0}]));
     for(let a=0;a<s.groupOpps.length;a++)for(let b=a+1;b<s.groupOpps.length;b++){const x=s.table[s.groupOpps[a]],y=s.table[s.groupOpps[b]],r=rnd();x.p++;y.p++;if(r<.45){x.w++;y.l++;x.pts+=2;}else if(r<.9){y.w++;x.l++;y.pts+=2;}else{x.d++;y.d++;x.pts++;y.pts++;}}
@@ -298,6 +302,8 @@
     const p = s.offers.find(x => x.id === Number(id));
     if (!p || !validPick(p, Number(slot))) return;
     s.picks.push({ ...p, slot: Number(slot) });
+    track("pick",{player:p.n,tier:D.tierOf(p).key,pick:s.picks.length,slot:Number(slot)});
+    if (s.picks.length === 11) track("draft_complete");
     Object.assign(s.draft, { theme: null, event: null, discarded: [], rerollIndex: 0, heldId: null, hidden: false });
     if (s.picks.length < 11) makeOffers(); else { s.offers = []; s.captain ??= s.picks.slice().sort((a, b) => a.slot - b.slot)[0].id; }
     view = { id: null, slot: null, flip: true };
@@ -308,6 +314,7 @@
     if (!s || s.draftReady || s.picks.length >= 11 || s.rerolls < cost || hold && !held || d.event === "noration") return;
     for (const p of s.offers) if (p !== held) { if (!d.discarded.includes(p.id)) d.discarded.push(p.id); d.cooldowns[p.id] = s.picks.length + 1 + D.CONFIG.cooldownRounds; }
     s.rerolls -= cost; d.rerollIndex++;
+    track("reroll",{hold:!!held,left:s.rerolls});
     makeOffers(held ? held.id : null); view = { id: null, slot: null, flip: true }; save(); render();
   }
   function moveSlot(slot, by) {
@@ -351,7 +358,7 @@
     dlg.addEventListener("cancel",()=>dlg.remove());app.append(dlg);dlg.showModal();
   }
   function closeDialog(){document.querySelector(".dx-dialog")?.remove?.()}
-  function menuDialog(){const season=!!(s.draftReady&&s.dashboard);openDialog("draftMenu",`<h2>Menu</h2><button type="button" data-rating-toggle>${s.showRatings===false?"Show ratings":"Hide ratings"}</button><button type="button" data-restart>Start again</button><a href="/cricket/">All cricket games</a><button type="button" class="dx-close" data-close>Back to the ${season?"season":"draft"}</button>`)}
+  function menuDialog(){track("menu");const season=!!(s.draftReady&&s.dashboard);openDialog("draftMenu",`<h2>Menu</h2><button type="button" data-rating-toggle>${s.showRatings===false?"Show ratings":"Hide ratings"}</button><button type="button" data-restart>Start again</button><a href="/cricket/">All cricket games</a><a href="/cricket/privacy/">Privacy and counting</a><button type="button" class="dx-close" data-close>Back to the ${season?"season":"draft"}</button>`)}
   function redrawDialog(){const p=shown();openDialog("redrawMenu",`<h2>Redraw</h2><p>You have ${s.rerolls} left for the whole draft.</p><button type="button" data-redraw>All five cards<small>Uses 1</small></button><button type="button" data-hold-redraw ${s.rerolls<2?"disabled":""}>Keep ${esc(p.n)}<small>Redraws the other four. Uses 2</small></button><button type="button" class="dx-close" data-close>Cancel</button>`)}
   function teamSheet(canMove){
     return `<ol class="dx-list sx-xi">${roster().map((p,j)=>p?`<li><i>${j+1}</i><span class="dx-face">${picture(p)}</span><span class="dx-who"><b>${esc(p.n)}${Number(s.captain)===p.id?' <span class="sx-cap" title="Captain">C</span>':''}</b><small>${esc(roleName[p.role])}${p.country===s.team?'':` · ${teamCode(p.country)} guest`}</small></span>${s.showRatings!==false?`<strong>${p.ov}</strong>`:''}${canMove?`<button type="button" data-move="${j+1},-1" aria-label="Move ${esc(p.n)} up" ${j?'':'disabled'}>▲</button><button type="button" data-move="${j+1},1" aria-label="Move ${esc(p.n)} down" ${j<10?'':'disabled'}>▼</button>`:''}</li>`:'').join('')}</ol>${canMove?'<p class="sx-hint">Use the arrows to change your batting order before the match starts.</p>':''}`;
@@ -452,10 +459,22 @@
     s.history||=[];s.history.push({stage:s.stage,opponent:s.opp,result:s.result,score:s.score.slice()});
     add(s.result);
     bankTrophy();
+    statsEnd(win);
     emit("result",{format:kind,winner:win,won:win===s.team,text:headline,champion:!!s.champion});
     save();
     render();
   }
+  function matchStage(){return kind==="tests"?"test":s.stage==="Final"?"final":s.stage==="Semi-final"?"semi":"group"}
+  // Called before the first ball. Resuming the same match does nothing.
+  function statsStart(mode){stats(S=>{if(!s||s.done)return;let sound="off";try{sound=localStorage.getItem("cricket-fx-sound")==="1"?"on":"off"}catch{}S.match.start(kind,`${s.draftSeed}-${(s.history||[]).length}`,{mode,format:kind,stage:matchStage(),sound,pictures:art?.mode()||"cartoon"},!s.score.some(x=>x!==null))})}
+  function statsEnd(win){stats(S=>{
+    S.match.end(kind,win===s.team?"won":win==="Draw"?"drawn":win==="Tie"?"tied":"lost",{xi:s.picks.map(p=>p.n)});
+    if(!tournamentOver())return;
+    const {wins,losses}=s.series;
+    const result=kind==="tests"?(wins>losses?"series_won":losses>wins?"series_lost":"series_drawn"):s.champion?"champion":s.stage==="Final"?"runner_up":s.stage==="Semi-final"?"semi":"group";
+    track("season_complete",{result,format:kind});
+    if(result==="champion"||result==="series_won")track("title",{format:kind});
+  })}
   function phase(over) {
     return kind === "odi"
       ? over < 10
@@ -517,6 +536,7 @@
       add(`${p} · ${who}: ${run===0?"dot ball":run===4?"FOUR":run===6?"SIX":`${run} run${run===1?"":"s"}`} ${score()}.`);
     }
     if(bowler){let stat=s.bowling[i].find(x=>x.id===bowler.id);if(!stat){stat={id:bowler.id,name:bowler.n,balls:0,runs:0,wickets:0};s.bowling[i].push(stat);}stat.runs+=run;if(!extra){stat.balls++;if(hit.type==="W"&&hit.how!=="run out")stat.wickets++;}}
+    stats(S=>S.match.ball(kind,live,playbackSpeed));
     emit("ball",{format:kind,innings:i,over,ball:s.balls%6+(extra?0:1),battingTeam:bats,bowlingTeam:batUs?s.opp:s.team,battingUs:batUs,
       batter:batter?{name:batter.n,runs:batterStat?.runs||0,balls:batterStat?.balls||0}:null,bowler:bowler?{name:bowler.n,spin:E.isSpin(bowler)}:null,
       type:hit.type,runs:run,how:hit.how||null,fielder:hit.fielder?.n||null,score:s.score[i],wickets:s.wickets[i],target,
@@ -803,7 +823,7 @@
     if(pick){const p=s.offers.find(x=>x.id===Number(pick.dataset.pick));if(p)takePick(p.id,p===shown()?shownSlot(p):bestSlot(p));return;}
     const show=e.target.closest("[data-show]");if(show){const id=Number(show.dataset.show);if(id!==shown().id){view={id,slot:null,flip:true};render();}return;}
     const step=e.target.closest("[data-slot-by]");if(step){const open=openSlots(),at=open.indexOf(shownSlot(shown()))+Number(step.dataset.slotBy);if(open[at]){view.slot=open[at];render();}return;}
-    const pictures=e.target.closest("[data-pictures]");if(pictures){art?.setMode(pictures.dataset.pictures);render();return;}
+    const pictures=e.target.closest("[data-pictures]");if(pictures){art?.setMode(pictures.dataset.pictures);if(pictures.dataset.pictures)track("pictures",{mode:pictures.dataset.pictures});render();return;}
     if(e.target.closest("[data-menu]")){menuDialog();return;}
     if(e.target.closest("[data-redraw-open]")){redrawDialog();return;}
     if(e.target.closest("[data-close]")){closeDialog();return;}
@@ -811,20 +831,21 @@
     if(e.target.closest("[data-hold-redraw]")){s.draft.heldId=shown().id;redraw(true);return;}
     const move=e.target.closest("[data-move]");if(move){const [slot,by]=move.dataset.move.split(",").map(Number);moveSlot(slot,by);return;}
     const toss=e.target.closest("[data-toss]");if(toss){if(s.tossWon&&!s.score.some(x=>x!==null)){s.firstBatTeam=toss.dataset.toss==="bat"?s.team:s.opp;save();render();}return;}
-    const plan=e.target.closest("[data-plan]");if(plan){s.tactic=plan.dataset.plan;save();render();return;}
+    const plan=e.target.closest("[data-plan]");if(plan){s.tactic=plan.dataset.plan;stats(S=>S.match.plan(kind,teamAt(s.innings)===s.team?"bat":"bowl",s.tactic));save();render();return;}
     const bowlerPick=e.target.closest("[data-bowler]");if(bowlerPick){s.bowler=bowlerPick.dataset.bowler===""?null:Number(bowlerPick.dataset.bowler);save();render();return;}
     const nextIn=e.target.closest("[data-next-in]");if(nextIn){s.nextIn=Number(nextIn.dataset.nextIn);save();render();return;}
     if(e.target.closest("[data-rating-toggle]")){s.showRatings=s.showRatings===false;save();render();return;}
-    if(e.target.closest("[data-start]")){if(s.picks.length===11&&s.picks.some(p=>p.role==="WK")&&s.picks.filter(E.canBowl).length>=5){s.draftReady=true;beginMatch();toTop();}return;}
-    if(e.target.closest("[data-live]")){s.dashboard=false;s.playMode="live";playing=true;save();render();toTop();schedulePlayback();return;}
-    if(e.target.closest("[data-moments]")){stopPlayback();s.dashboard=false;s.playMode="moments";save();moment();toTop();return;}
-    if(e.target.closest("[data-instant]")){stopPlayback();s.dashboard=false;s.playMode="instant";if(!s.score.some(x=>x!==null))s.tactic="auto";quickComplete();toTop();return;}
+    if(e.target.closest("[data-start]")){if(s.picks.length===11&&s.picks.some(p=>p.role==="WK")&&s.picks.filter(E.canBowl).length>=5){s.draftReady=true;track("season_start",{captain:s.picks.find(p=>p.id===Number(s.captain))?.n});beginMatch();toTop();}return;}
+    if(e.target.closest("[data-live]")){s.dashboard=false;s.playMode="live";statsStart("live");playing=true;save();render();toTop();schedulePlayback();return;}
+    if(e.target.closest("[data-moments]")){stopPlayback();s.dashboard=false;s.playMode="moments";statsStart("moments");save();moment();toTop();return;}
+    if(e.target.closest("[data-instant]")){stopPlayback();s.dashboard=false;s.playMode="instant";statsStart("instant");if(!s.score.some(x=>x!==null))s.tactic="auto";quickComplete();toTop();return;}
     if(e.target.closest("[data-card-close]")){showCard(false);return;}
     if(e.target.closest("[data-pictures]")){const A=window.CricketAvatar;A.setMode(A.mode()==="photos"?"cartoon":"photos");render();return;}
     if(e.target.closest(".mx-skip summary")){stopPlayback();return;}
     if(e.target.closest("[data-play]")){playing=!playing;render();schedulePlayback();return;}
     if(e.target.closest("[data-speed]")){playbackSpeed=playbackSpeed===1?2:playbackSpeed===2?4:1;render();schedulePlayback();return;}
     if (e.target.closest("[data-ball]")) {stopPlayback();ball(s.tactic);}
+    for (const [hook, skip] of [["over","over"],["moment","moment"],["session","session"],["quick","instant"]]) if (e.target.closest(`[data-${hook}]`)) stats(S=>S.match.skip(kind,skip));
     if (e.target.closest("[data-over]")) {stopPlayback();over();}
     if (e.target.closest("[data-moment]")) {stopPlayback();moment();}
     if (e.target.closest("[data-session]")) session();
@@ -835,12 +856,14 @@
     if (e.target.closest("[data-group-next]")) beginMatch();
     if (e.target.closest("[data-semi-next]")) beginMatch();
     if(e.target.closest("[data-dashboard-open]")){stopPlayback();s.dashboard=true;s.dashboardTab="Season";save();render();return;}
-    const dashboardTab=e.target.closest("[data-dashboard-tab]");if(dashboardTab){stopPlayback();s.dashboardTab=dashboardTab.dataset.dashboardTab;save();render();return;}
+    const dashboardTab=e.target.closest("[data-dashboard-tab]");if(dashboardTab){stopPlayback();s.dashboardTab=dashboardTab.dataset.dashboardTab;track("tab",{tab:s.dashboardTab});save();render();return;}
     if(e.target.closest("[data-resume]")){stopPlayback();s.dashboard=false;save();render();return;}
     if(e.target.closest("[data-restart]")){closeDialog();confirmRestart();return;}
     if(e.target.closest("[data-restart-cancel]")){document.querySelector("#restartModal")?.remove();return;}
     if (e.target.closest("[data-reset]")) {
-      stopPlayback(); s = null;
+      stopPlayback();
+      stats(S=>{const from=!s.draftReady?"draft":tournamentOver()?"over":!s.done&&s.score.some(x=>x!==null)?"match":"season";if(from==="match")S.match.leave(kind);S.match.drop(kind);track("restart",{from});});
+      s = null;
       try {
         localStorage.removeItem(key);
       } catch {}
@@ -848,7 +871,7 @@
     }
   });
   app.addEventListener("change", (e) => {
-    if (e.target.id === "captain") {s.captain=Number(e.target.value);save();}
+    if (e.target.id === "captain") {s.captain=Number(e.target.value);save();track("captain",{player:s.picks.find(p=>p.id===s.captain)?.n});}
     const call=e.target.dataset?.call;
     if(call){s[call==="next"?"nextIn":"bowler"]=e.target.value===""?null:Number(e.target.value);save();}
   });
@@ -862,6 +885,8 @@
   if (typeof window !== "undefined") for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => { setTimeout(() => { touching = false; }, 0); });
   document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopPlayback(); });
   if (typeof window !== "undefined") window.addEventListener("pagehide", stopPlayback);
+  // The sound button belongs to match-fx.js, which has already updated it by the time the click gets here.
+  document.addEventListener?.("click",e=>{const b=e.target.closest?.(".fx-sound");if(b)track("sound",{on:b.getAttribute("aria-pressed")==="true"?"on":"off"});});
   migrate();
   if (s?.done && !s.banked) { bankTrophy(); if (s.banked) save(); }
   render();

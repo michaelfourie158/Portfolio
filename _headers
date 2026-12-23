@@ -21,3 +21,6 @@
 
 /cricket/tests/
   Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/stats/*
+  X-Robots-Tag: noindex, nofollow
