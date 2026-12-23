@@ -147,10 +147,17 @@
     board.append(card("Everything counted", true, el("details", {}, el("summary", {}, "Show all event counts"), table(["Event", "Times"], d.events.map(x => [x.label.replace(/_/g, " "), x.count])))));
   }
 
-  let latest = null, width = 0;
+  let latest = null, width = 0, entered = false;
+  // Uses the same off switch as the privacy page, so the owner's own games stay out of the numbers.
+  function self() {
+    const S = window.CricketStats, ignored = !S?.on();
+    $("ignore").setAttribute("aria-checked", String(ignored));
+    $("ignored").textContent = ignored ? "Your games in this browser are left out. Do this once on each device or browser you play on." : "Your games in this browser are counted like everyone else's.";
+  }
   function screen(state, text) {
     $("keyform").hidden = state !== "key";
     $("controls").hidden = state === "key";
+    $("self").hidden = state !== "board";
     $("message").hidden = !text;
     $("message").textContent = text || "";
     if (state !== "board") $("board").textContent = "";
@@ -169,12 +176,15 @@
     if (response?.status === 401) { store.set(""); screen("key", "That key is not right. Try again."); return; }
     if (response?.status === 503) { screen("wait", "The dashboard is not set up yet. In Cloudflare, add a STATS_KEY secret of at least 16 characters and make sure the SA20_DB database is bound, then redeploy and press Refresh."); return; }
     if (!response?.ok || !data) { screen("wait", "Could not load the numbers. Check your connection and press Refresh."); return; }
+    if (entered) { entered = false; window.CricketStats?.setOn(false); }
+    self();
     screen("board");
     latest = data;
     width = innerWidth;
     draw(data);
   }
-  $("keyform").addEventListener("submit", e => { e.preventDefault(); const v = $("key").value.trim(); $("key").value = ""; store.set(v); load(); });
+  $("keyform").addEventListener("submit", e => { e.preventDefault(); const v = $("key").value.trim(); $("key").value = ""; store.set(v); entered = true; load(); });
+  $("ignore").addEventListener("click", () => { window.CricketStats?.setOn(!window.CricketStats.on()); self(); });
   $("forget").addEventListener("click", () => { store.set(""); load(); });
   $("refresh").addEventListener("click", load);
   for (const b of document.querySelectorAll("[data-days]")) b.addEventListener("click", () => { days = Number(b.dataset.days); load(); });
