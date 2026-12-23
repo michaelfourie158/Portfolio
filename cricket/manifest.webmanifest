@@ -1,0 +1,25 @@
+{
+  "id": "/cricket/",
+  "name": "Cricket games",
+  "short_name": "Cricket",
+  "description": "Draft a cricket XI and play SA20, T20, ODI and Test matches.",
+  "start_url": "/cricket/",
+  "scope": "/cricket/",
+  "display": "standalone",
+  "background_color": "#04120f",
+  "theme_color": "#04120f",
+  "icons": [
+    {
+      "src": "/cricket/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/cricket/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

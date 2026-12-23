@@ -196,6 +196,13 @@ ul, ol { list-style: none; }
   display: flex; flex-direction: column;
 }
 .project img { width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-bottom: 1px solid var(--rule); }
+/* The cricket games take two columns, with a wider picture. */
+.project picture { display: block; }
+@media (min-width: 760px) {
+  .project-wide { grid-column: span 2; }
+  .project-wide picture { flex: 1; min-height: 220px; position: relative; }
+  .project-wide img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; object-position: 50% 0; }
+}
 .project-body { padding: 14px 6px 4px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .project-body h3 { font-family: "Fraunces", serif; font-weight: 600; font-size: 1.2rem; }
 .project-body p { color: #37342f; font-size: 0.94rem; }

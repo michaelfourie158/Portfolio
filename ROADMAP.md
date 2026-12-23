@@ -9,7 +9,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 
 ## Where things stand
 - `main` is the live site: match screen in all four games, home screen, card draft, trophies and photos.
-- `claude/cricket-new-look` is `main` plus the season screens and a fix for long overs on phones. Merge it when Michael agrees to publish. All 61 tests pass on it.
+- `claude/cricket-new-look` is `main` plus the season screens, a fix for long overs on phones, the portfolio project card and the technical basics. Merge it when Michael agrees to publish. All 61 tests pass on it.
 - The step 3 session is finished. Its work is all on `main`.
 
 ## Next step
@@ -60,8 +60,17 @@ SA20's draft and season screens in the new look. See "SA20 draft and season scre
 ## 5. Reasons to come back
 - [x] New hub page with "continue your game"
 - [x] Trophies
+- [x] Cricket games on the portfolio homepage, not published yet
 - [ ] A Daily for every format
 - [ ] Result cards to share
+
+## Technical basics (built, not published yet)
+- [x] Tab icon, home screen icon and app details for all cricket pages (`cricket/icon*`, `cricket/manifest.webmanifest`)
+- [x] Clearer page titles, and a picture when a link is shared (`cricket/preview.jpg`)
+- [x] A "Page not found" page (`404.html`). Wrong addresses used to show the homepage.
+- [x] Project notes and tests can no longer be opened on the site (`_redirects`)
+- [ ] Check the 404 page and redirects on the live site after publishing (they only work on Cloudflare)
+- [ ] Speed and accessibility check on a real phone
 
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
