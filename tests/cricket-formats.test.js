@@ -9,6 +9,8 @@ function browser(path, seed = 0.5, saved = null) {
   const store = new Map(saved ? Object.entries(saved) : []);
   const app = {
     innerHTML: "",
+    slot: 1,
+    querySelector() { return { value: this.slot }; },
     addEventListener(type, fn) {
       handlers[type] = fn;
     },
@@ -33,23 +35,37 @@ function browser(path, seed = 0.5, saved = null) {
     };
     handlers.click({ target });
   }
-  return { app, click, store };
+  function draft() {
+    while (JSON.parse(store.get("cricket-" + (path.includes("/odi/")?"odi":path.includes("/tests/")?"tests":"t20") + "-save-v1")).picks.length < 11) {
+      const key="cricket-"+(path.includes("/odi/")?"odi":path.includes("/tests/")?"tests":"t20")+"-save-v1", state=JSON.parse(store.get(key));
+      const needKeeper=!state.picks.some(p=>p.role==="WK"), bowl=state.picks.filter(p=>["BWL","AR"].includes(p.role)).length;
+      const pick=state.offers.find(p=>needKeeper?p.role==="WK":bowl<5?["BWL","AR"].includes(p.role):p.role==="BAT")||state.offers[0];
+      app.slot=Array.from({length:11},(_,i)=>i+1).find(n=>!state.picks.some(p=>p.slot===n));
+      click("[data-pick]",{pick:String(pick.id)});
+    }
+    click("[data-start]");
+  }
+  return { app, click, store, draft };
 }
 
 test("format starts one innings per side and keeps an intermediate final round", () => {
   const game = browser("/cricket/t20/");
-  assert.match(game.app.innerHTML, /20 overs each/);
+  assert.match(game.app.innerHTML, /Choose your national side/);
   game.click("[data-team]", { team: "South Africa" });
-  assert.match(game.app.innerHTML, /Semi-final/);
+  assert.match(game.app.innerHTML, /Choose one of five offers/);
+  game.draft();
+  assert.match(game.app.innerHTML, /Group fixture 1 of 3/);
   const state = JSON.parse(game.store.get("cricket-t20-save-v1"));
   assert.equal(state.innings, 0);
-  assert.equal(state.opp, "India");
+  assert.notEqual(state.opp, "South Africa");
 });
 
 test("ODI shows 50 overs and clear 10/40 over phases", () => {
   const game = browser("/cricket/odi/");
-  assert.match(game.app.innerHTML, /50 overs each/);
+  assert.match(game.app.innerHTML, /Choose your national side/);
   game.click("[data-team]", { team: "India" });
+  assert.match(game.app.innerHTML, /Choose one of five offers/);
+  game.draft();
   let state = JSON.parse(game.store.get("cricket-odi-save-v1"));
   state.innings = 0;
   state.balls = 10 * 6;
@@ -116,13 +132,90 @@ test("a Test finishing on the last ball of day five is a draw", () => {
   const state = JSON.parse(game.store.get("cricket-tests-save-v1"));
   assert.equal(state.done, true);
   assert.match(state.result, /drawn as time runs out on day five/);
+  assert.equal(state.series.draws, 1);
+  assert.match(game.app.innerHTML,/Play Test 2 of 3/);
+  game.click("[data-series-next]");
+  const next=JSON.parse(game.store.get("cricket-tests-save-v1"));
+  assert.equal(next.stage,"Test 2 of 3");
+  assert.equal(next.totalBalls,0);
+  assert.equal(next.day,1);
+});
+
+test("a wide adds a run without using a legal ball and appears in the live over", () => {
+  let seed=1;
+  while(true){let n=seed;for(let i=0;i<3;i++)n=(n*9301+49297)%233280;if(n/233280<.025)break;seed++;}
+  const saved={"cricket-tests-save-v1":JSON.stringify({team:"South Africa",opp:"India",stage:"Test 1 of 3",round:0,innings:0,firstBatTeam:"South Africa",score:[0,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],extras:[0,0,0,0],balls:5,inningsBalls:[5,0,0,0],totalBalls:5,day:1,seed,logs:[],result:"",tactic:"balanced",picks:[],oppXI:[],batting:[[],[],[],[]],bowling:[[],[],[],[]],battingPair:[[0,1],[0,1],[0,1],[0,1]],overEvents:[[],[],[],[]],overEventNo:[0,-1,-1,-1]})};
+  const game=browser("/cricket/tests/",.5,saved);game.click("[data-ball]");
+  const state=JSON.parse(game.store.get("cricket-tests-save-v1"));
+  assert.equal(state.score[0],1);assert.equal(state.balls,5);assert.equal(state.totalBalls,5);
+  assert.deepEqual(state.overEvents[0],["Wd"]);
+  assert.match(game.app.innerHTML,/Wd/);
+});
+
+test("a limited-overs group records fixtures and updates its table", () => {
+  const teams=["South Africa","India","Australia","England"];
+  const table=Object.fromEntries(teams.map(team=>[team,{team,p:0,w:0,d:0,l:0,pts:0}]));
+  const saved={"cricket-t20-save-v1":JSON.stringify({team:teams[0],opp:teams[1],round:0,groupPlayed:0,groupOpps:teams.slice(1),table,points:0,stage:"Group fixture 1 of 3",done:false,champion:false,draftReady:true,picks:[],innings:0,score:[null,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],balls:0,day:1,totalBalls:0,logs:[],result:"",tactic:"balanced",seed:41})};
+  const game=browser("/cricket/t20/",.5,saved);
+  assert.match(game.app.innerHTML,/Group table/);
+  game.click("[data-quick]");
+  let state=JSON.parse(game.store.get("cricket-t20-save-v1"));
+  assert.equal(state.groupPlayed,1);
+  assert.equal(state.table[teams[0]].p,1);
+  assert.ok(state.nextGroup);
+});
+
+test("top two group finishers advance to a distinct semi-final", () => {
+  const table={"South Africa":{team:"South Africa",p:2,w:2,d:0,l:0,pts:4},India:{team:"India",p:2,w:1,d:0,l:1,pts:2},Australia:{team:"Australia",p:2,w:1,d:0,l:1,pts:2},England:{team:"England",p:2,w:0,d:0,l:2,pts:0}};
+  const saved={"cricket-odi-save-v1":JSON.stringify({team:"South Africa",opp:"England",round:0,groupPlayed:2,groupOpps:["India","Australia","England"],table,points:4,qualified:false,stage:"Group fixture 3 of 3",done:false,champion:false,draftReady:true,picks:[],innings:0,score:[null,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],balls:0,day:1,totalBalls:0,logs:[],result:"",tactic:"balanced",seed:73})};
+  const game=browser("/cricket/odi/",.6,saved);
+  game.click("[data-quick]");
+  let state=JSON.parse(game.store.get("cricket-odi-save-v1"));
+  assert.equal(state.groupPlayed,3);assert.equal(state.qualified,true);
+  game.click("[data-semi-next]");
+  state=JSON.parse(game.store.get("cricket-odi-save-v1"));
+  assert.equal(state.stage,"Semi-final");
+  assert.ok(!state.groupOpps.includes(state.opp));
+});
+
+test("historical opposition XI and both teams populate player scorecards", () => {
+  const game=browser("/cricket/t20/",.17);
+  game.click("[data-team]",{team:"South Africa"});
+  let state=JSON.parse(game.store.get("cricket-t20-save-v1"));
+  assert.equal(state.offers.length,5);
+  game.draft();
+  state=JSON.parse(game.store.get("cricket-t20-save-v1"));
+  assert.equal(state.picks.length,11);
+  assert.ok(state.picks.some(p=>p.role==="WK"));
+  assert.ok(state.picks.filter(p=>["BWL","AR"].includes(p.role)).length>=5);
+  assert.equal(state.oppXI.length,11);
+  game.click("[data-quick]");
+  state=JSON.parse(game.store.get("cricket-t20-save-v1"));
+  assert.ok(state.batting[0].length>0&&state.batting[1].length>0);
+  assert.ok(state.bowling[0].length>0&&state.bowling[1].length>0);
+  assert.equal(state.history.length,1);
+});
+
+test("three Test fixtures retain series results and reset each five-day clock", () => {
+  const game=browser("/cricket/tests/",.31);
+  game.click("[data-team]",{team:"India"});game.draft();
+  for(let fixture=0;fixture<3;fixture++){
+    game.click("[data-quick]");
+    const state=JSON.parse(game.store.get("cricket-tests-save-v1"));
+    assert.equal(state.round,fixture);
+    assert.equal(state.seriesNext,fixture<2);
+    if(fixture<2){game.click("[data-series-next]");const next=JSON.parse(game.store.get("cricket-tests-save-v1"));assert.equal(next.day,1);assert.equal(next.totalBalls,0);}
+  }
+  const final=JSON.parse(game.store.get("cricket-tests-save-v1"));
+  assert.equal(final.history.length,3);
+  assert.equal(final.series.wins+final.series.losses+final.series.draws,3);
 });
 
 test("a semi-final winner can enter one distinct final and gets no false final prompt", () => {
   let completed = false;
-  for (let n = 1; n <= 100 && !completed; n++) {
-    const game = browser("/cricket/t20/", n / 101);
-    game.click("[data-team]", { team: "South Africa" });
+  for (let n = 1; n <= 12 && !completed; n++) {
+    const save={"cricket-t20-save-v1":JSON.stringify({team:"South Africa",opp:"India",round:0,stage:"Semi-final",groupPlayed:3,points:4,qualified:true,done:false,champion:false,draftReady:true,picks:[],innings:0,score:[null,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],balls:0,day:1,totalBalls:0,logs:[],result:"",tactic:"balanced",seed:n*31,table:{}})};
+    const game = browser("/cricket/t20/", n / 13, save);
     game.click("[data-quick]");
     let state = JSON.parse(game.store.get("cricket-t20-save-v1"));
     if (state.round !== 1) continue;
@@ -147,12 +240,13 @@ test("a semi-final winner can enter one distinct final and gets no false final p
 test("limited overs quick simulation stops after exactly two innings", () => {
   const game = browser("/cricket/t20/", 0.5);
   game.click("[data-team]", { team: "South Africa" });
+  game.draft();
   game.click("[data-quick]");
   const state = JSON.parse(game.store.get("cricket-t20-save-v1"));
   assert.equal(state.done, true);
   assert.equal(state.score[2], null);
   assert.equal(state.score[3], null);
-  assert.doesNotMatch(game.app.innerHTML, /Quick simulate match/);
+  assert.doesNotMatch(game.app.innerHTML, /Instant result/);
 });
 
 test("a team trailing by an innings and runs loses when its second innings ends", () => {
