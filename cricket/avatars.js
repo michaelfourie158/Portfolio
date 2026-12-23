@@ -56,7 +56,7 @@
   function setMode(value) { try { root.localStorage.setItem(key, value === "photos" ? "photos" : "cartoon"); } catch { /* private browsing: applies until the page closes */ } }
   // The cartoon always sits underneath, so a missing or failed photo never leaves a gap.
   function picture(player, photo, options) {
-    const image = mode() === "photos" && photo?.url ? `<img class="toon-photo" src="${escape(photo.url)}" alt="${escape(player.n)}" loading="lazy" onerror="this.remove()">` : "";
+    const image = mode() === "photos" && photo?.url ? `<img class="toon-photo" src="${escape(photo.url)}" alt="${escape(player.n)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
     return `<span class="toon-frame">${cartoon(player, image ? { ...options, mood: "still" } : options)}${image}</span>`;
   }
   root.CricketAvatar = Object.freeze({ cartoon, picture, mode, setMode });

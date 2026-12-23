@@ -182,12 +182,18 @@ function assertRestartOnly(html, label) {
   assert.doesNotMatch(html, /data-reset/, `${label}: unconfirmed data-reset`);
 }
 
+test("the draft menu restarts through the confirmation", () => {
+  const play = require("node:fs").readFileSync("cricket/play.js", "utf8");
+  assert.match(play, /openDialog\("draftMenu"[^\n]*data-restart>/);
+});
+
 test("draft, dashboard and mid-tournament result use data-restart", () => {
   for (const kind of KINDS) {
     const game = newDraft(kind, 9, "Australia");
-    assertRestartOnly(game.app.innerHTML, `${kind} draft`);
+    assert.match(game.app.innerHTML, /data-menu/, `${kind} draft`);
     game.draft();
-    assertRestartOnly(game.app.innerHTML, `${kind} full draft`);
+    assert.match(game.app.innerHTML, /data-menu/, `${kind} full draft`);
+    assert.doesNotMatch(game.app.innerHTML, /data-reset/, `${kind}: unconfirmed data-reset`);
     game.click("[data-start]");
     assertRestartOnly(game.app.innerHTML, `${kind} dashboard`);
     game.click("[data-instant]");

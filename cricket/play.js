@@ -28,7 +28,8 @@
     app = document.querySelector("#app");
   let poolCache = null, poolTeam = null;
   let s = load();
-  let pendingPick = null;
+  // What is on show in the draft. Not saved: a reload starts at the first card.
+  let view = { id: null, slot: null, flip: true };
   let touching = false;
   let playbackTimer = null, playbackSpeed = 2, playing = false;
   function load() {
@@ -46,6 +47,7 @@
     }
   }
   function save() {
+    if (s) s.at = Date.now();
     try {
       localStorage.setItem(key, JSON.stringify(s));
     } catch {}
@@ -145,6 +147,16 @@
     s.seed = step.state;
     return step.value;
   }
+  // Trophies outlive the save they were won in, so the home screen can show them.
+  function bankTrophy() {
+    if (!s || s.banked || !(s.champion || kind === "tests" && s.done && !s.seriesNext && s.series.wins > s.series.losses && s.series.wins + s.series.losses + s.series.draws === 3)) return;
+    s.banked = true;
+    try {
+      const won = JSON.parse(localStorage.getItem("cricket-trophies")) || {};
+      won[kind] = (Number(won[kind]) || 0) + 1;
+      localStorage.setItem("cricket-trophies", JSON.stringify(won));
+    } catch {}
+  }
   function freshDraft() { return { seen: {}, cooldowns: {}, discarded: [], rerollIndex: 0, theme: null, event: null, heldId: null, info: null }; }
   // Saves from before the shared engine used other player records. Keep the team and
   // tournament, match players by name and replay only the match that was in progress.
@@ -217,7 +229,6 @@
   }
   function portrait(p){const data=typeof window!=="undefined"?window.cricketPortraits:null,item=data?.international?.[p.n];return item?`<img class="localPhoto" src="${item.url}" alt="${esc(p.n)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}
   const kits={"South Africa":["#0b6b45","#f2c230"],India:["#1769aa","#ffb066"],Australia:["#c99700","#0b3d2a"],England:["#173b74","#ff8a80"],"New Zealand":["#1c2226","#ffffff"],Pakistan:["#0f6b3c","#f4e9b0"],"Sri Lanka":["#1d4f9c","#f5c52b"],"West Indies":["#7a1f35","#f5c52b"]};
-  function playerKit(p,showRating=true){const [shirt,ink]=kits[p.country]||kits["South Africa"],tier=showRating?D.tierOf(p):null;return `<span class="kit" style="--c:${shirt};--dark:#09271f"><svg viewBox="0 0 150 140" aria-hidden="true"><path d="M56 9Q75 20 94 9L126 23 147 61 122 74 113 61 116 139H34L37 61 28 74 3 61 24 23Z" fill="${shirt}" stroke="#fff9"/><path d="M57 9Q75 21 93 9L87 20 75 27 62 20Z" fill="#10243c" stroke="#fff" stroke-width="3"/><text x="75" y="101" text-anchor="middle" font-size="34" font-weight="900" fill="${ink}">${teamCode(p.country)}</text></svg>${portrait(p)}${tier?`<span class="ov">${p.ov}</span><span class="tier tier-${tier.key}">${tier.label}</span>`:''}<span class="scope">${p.local===false?'GUEST':teamCode(p.country)}</span></span>`}
   // Opponents rotate early on and are at full strength for the final.
   function restCount(){return kind==="tests"?Math.max(0,3-(s.round||0)):s.stage==="Final"?0:s.stage==="Semi-final"?2:4;}
   function reserve(country,role,n){return {id:9000+n,n:`${country} reserve ${n}`,country,role,ov:58,rating:58,bat:role==="BWL"?25:64,bwl:role==="BWL"?66:null,power:55,eco:role==="BWL"?66:null,field:60,style:role==="BWL"?"Right arm fast":null,tags:"",phase:[[0,0],[0,0],[0,0]],local:false};}
@@ -275,8 +286,11 @@
   function validPick(p, slot) { return D.slotsFor(pool(), roster(), p, {}).includes(slot - 1); }
   function guests() { return s.picks.filter(p => p.country !== s.team).length; }
   function preferred(p) { return p.role === "BWL" ? [8, 11] : /D/.test(p.tags || "") && !/O|A/.test(p.tags) ? [5, 7] : p.role === "AR" ? [5, 7] : /O/.test(p.tags || "") ? [1, 2] : [3, 5]; }
+  function openSlots() { return roster().map((x, i) => x ? 0 : i + 1).filter(Boolean); }
+  function shown() { return s.offers.find(p => p.id === view.id) || s.offers[0]; }
+  function shownSlot(p) { return view.slot && openSlots().includes(view.slot) ? view.slot : bestSlot(p); }
   function bestSlot(p) {
-    const open = roster().map((x, i) => x ? 0 : i + 1).filter(Boolean), [from, to] = preferred(p);
+    const open = openSlots(), [from, to] = preferred(p);
     const distance = (n) => n < from ? from - n : n > to ? n - to : 0;
     return open.sort((a, b) => distance(a) - distance(b) || a - b)[0];
   }
@@ -286,6 +300,7 @@
     s.picks.push({ ...p, slot: Number(slot) });
     Object.assign(s.draft, { theme: null, event: null, discarded: [], rerollIndex: 0, heldId: null, hidden: false });
     if (s.picks.length < 11) makeOffers(); else { s.offers = []; s.captain ??= s.picks.slice().sort((a, b) => a.slot - b.slot)[0].id; }
+    view = { id: null, slot: null, flip: true };
     save(); render(); toTop();
   }
   function redraw(hold = false) {
@@ -293,7 +308,7 @@
     if (!s || s.draftReady || s.picks.length >= 11 || s.rerolls < cost || hold && !held || d.event === "noration") return;
     for (const p of s.offers) if (p !== held) { if (!d.discarded.includes(p.id)) d.discarded.push(p.id); d.cooldowns[p.id] = s.picks.length + 1 + D.CONFIG.cooldownRounds; }
     s.rerolls -= cost; d.rerollIndex++;
-    makeOffers(held ? held.id : null); save(); render();
+    makeOffers(held ? held.id : null); view = { id: null, slot: null, flip: true }; save(); render();
   }
   function moveSlot(slot, by) {
     if (s.score.some(x => x !== null)) return;
@@ -302,21 +317,42 @@
     [a.slot, b.slot] = [b.slot, a.slot]; save(); render();
   }
   const roleName={WK:"Wicketkeeper",AR:"All-rounder",BWL:"Bowler",BAT:"Batter"};
-  function skills(p){return `<span>BAT <b>${p.bat}</b></span><span>${p.bwl===null?`PWR <b>${p.power}</b>`:`BWL <b>${p.bwl}</b>`}</span>`}
-  function traits(p){const list=D.traitsOf(p);return list.length?`<span class="p1-traits">${list.map(t=>`<span>${t.icon} ${esc(t.label)}</span>`).join("")}</span>`:""}
-  function offerCard(p){
-    const show=s.showRatings!==false&&!s.draft?.hidden,tier=show?D.tierOf(p):null,[from,to]=preferred(p);
-    return `<article class="card offer${tier?' tier-card':''}"${tier?` data-tier="${tier.key}"`:''}>${playerKit(p,show)}<div class="info"><span class="role">${esc(roleName[p.role])} · ${esc(p.country)}</span><span class="name">${esc(p.n)}</span><span class="stats">${show?skills(p):'Ratings hidden'}</span>${show?traits(p):''}<span class="p1-pref">${p.local?'':'Uses a guest place · '}Best at ${from}–${to}</span><button class="pick" data-pick="${p.id}">Pick<span> player</span> →</button></div></article>`;
+  const art=typeof CricketAvatar!=="undefined"?CricketAvatar:null;
+  function photoOf(p){return typeof window!=="undefined"?window.cricketPortraits?.international?.[p.n]||null:null}
+  function picture(p,mood="still"){return art?art.picture(p,photoOf(p),{mood,whites:kind==="tests"}):""}
+  function look(p){const t=s.showRatings===false||s.draft?.hidden?null:D.tierOf(p).key;return !t?["hidden","Mystery"]:t==="icon"?["legend","Legend"]:t==="elite"||t==="star"?["star","Star"]:["pro","Pro"]}
+  function surname(p){return p.n.match(/ ((?:de|du) .+)$/i)?.[1]||p.n.split(" ").at(-1)}
+  function pictureSwitch(){return art?`<div class="dx-switch" role="group" aria-label="Player pictures">${[["cartoon","Cartoon"],["photos","Photos"]].map(([k,t])=>`<button type="button" data-pictures="${k}" aria-pressed="${art.mode()===k}">${t}</button>`).join("")}</div>`:""}
+  function bigCard(p){
+    const [tier,label]=look(p),hidden=tier==="hidden",photo=art?.mode()==="photos"&&photoOf(p),traits=hidden?[]:D.traitsOf(p).map(t=>t.label).filter(t=>!/all-rounder/i.test(t)).slice(0,2);
+    const stats=[["BAT",p.bat],...(p.bwl===null?[["PWR",p.power]]:[["BWL",p.bwl],["ECO",p.eco]])];
+    return `<article class="dx-card${view.flip?" dx-flip":""}" data-tier="${tier}"><div class="dx-front"><div class="dx-art${photo?" dx-has-photo":""}">${picture(p,"idle")}<span class="dx-ov"><b>${hidden?"?":p.ov}</b>${teamCode(p.country)}</span><span class="dx-tier">${label}</span>${photo?.source?`<a class="dx-credit" href="${esc(photo.source)}" target="_blank" rel="noopener noreferrer">Photo credit</a>`:""}</div><div class="dx-info"><h2>${esc(p.n)}</h2><p class="dx-stats">${hidden?"Ratings hidden":stats.map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join("")}</p><p class="dx-note">${esc([roleName[p.role],...traits].join(" · "))}</p></div></div><div class="dx-back" aria-hidden="true"><i></i></div></article>`;
   }
   function draftHTML() {
-    const picked=s.picks.slice().sort((a,b)=>a.slot-b.slot), wk=picked.some(p=>p.role==="WK"), bowl=picked.filter(E.canBowl).length, full=picked.length===11, ready=full&&wk&&bowl>=5, d=s.draft||{}, info=d.info, locked=d.event==="noration";
-    const head=`<div class="row draft-row"><h2>${full?'Your XI is ready':`Choose one · ${picked.length+1} of 11`}</h2><div class="controls"><button class="toggle" role="switch" aria-checked="${s.showRatings!==false}" data-rating-toggle>Ratings <i></i></button>${full?'':`<button class="pill" data-redraw ${s.rerolls<1||locked?'disabled':''}>⟳ ${locked?'No redraw this round':`Redraw all · ${s.rerolls} left`}</button>`}<button class="pill" data-restart>Restart</button></div></div>`;
-    const theme=full||!info?'':`<section class="p1-theme" data-tone="${esc(info.tone)}"><div><span class="p1-eyebrow">Pick ${picked.length+1} · ${info.wild?'Wildcard':'Draft round'}</span><h3>${esc(info.icon)} ${esc(info.label)}</h3><p>${esc(info.text)}</p></div><div class="p1-pill"><small>Guests</small><b>${guests()}<span> / 4</span></b></div></section>`;
-    const hold=full||s.rerolls<2||locked?'':`<div class="p1-holdbar" role="group" aria-label="Keep one player and redraw the rest"><span><b>Like just one?</b> Keep them and redraw the other four. Uses both redraws.</span><div>${s.offers.map(p=>`<button type="button" class="p1-hold-chip" data-hold="${p.id}" aria-pressed="${d.heldId===p.id}">${esc(p.n)}${d.heldId===p.id?' ✓':''}</button>`).join('')}${d.heldId!==null&&d.heldId!==undefined?'<button type="button" class="pill" data-hold-redraw>⇄ Keep and redraw</button>':''}</div></div>`;
-    const a=full?D.teamAnalysis(picked):null;
-    const identity=a?`<section class="panel p1-analysis"><h3>${esc(a.identity)}</h3><p><b>Strengths:</b> ${esc(a.strengths.join(', ')||'An even side')}</p><p><b>Watch:</b> ${esc(a.concerns.join(', ')||'No clear weakness')}</p></section>`:'';
-    return `${head}${theme}${identity}<div class="cards offer-grid p1-cards">${s.offers.map(offerCard).join('')}</div>${hold}<section class="squad draft-squad"><div class="row"><div class="team"><div class="crest" style="--team:${teamColor(s.team)}">${teamCode(s.team)}</div><div><small>Team sheet</small><h2>${esc(s.team)} XI</h2></div></div></div><div class="counts"><span>Players <b>${picked.length}/11</b></span><span>Guests <b>${guests()}/4</b></span><span>Keeper <b>${wk?'✓':'needed'}</b></span><span>Bowlers <b>${bowl} (min 5)</b></span></div>${teamSheet(full)}${ready?`<label class="captain">Captain · honorary <select id="captain">${picked.map(p=>`<option value="${p.id}" ${Number(s.captain)===p.id?'selected':''}>${esc(p.n)}</option>`).join('')}</select></label><button class="primary" data-start>Start ${kind==='tests'?'series':'tournament'} →</button>`:''}</section>`;
+    if(s.picks.length===11)return readyHTML();
+    const p=shown(),slot=shownSlot(p),open=openSlots(),d=s.draft||{},info=d.info,locked=d.event==="noration",picked=s.picks,[tier]=look(p),bowl=picked.filter(E.canBowl).length,best=bestSlot(p);
+    return `<section class="dx dx-draft" data-tier="${tier}"><div class="dx-rays" aria-hidden="true"></div><div class="dx-top"><h1>Pick ${picked.length+1} of 11</h1>${pictureSwitch()}<button type="button" class="dx-menu" data-menu aria-label="Menu"><i></i></button></div>
+<div class="dx-stage">${info?`<p class="dx-round"><b>${esc(info.label)}</b> ${esc(info.text)}</p>`:""}${bigCard(p)}<div class="dx-hand" role="group" aria-label="Players in this round">${s.offers.map(x=>{const [t]=look(x);return `<button type="button" data-show="${x.id}" data-tier="${t}" aria-pressed="${x===p}" aria-label="${esc(x.n)}, ${esc(roleName[x.role])}${t==="hidden"?"":`, rated ${x.ov}`}"><b>${t==="hidden"?"?":x.ov}</b><span>${esc(surname(x))}</span><small>${x.role}</small></button>`}).join("")}</div></div>
+<div class="dx-side"><div class="dx-xi"><div class="dx-counts"><b>${esc(s.team)}</b><span>Guests ${guests()}/4</span><span>Keeper ${picked.some(x=>x.role==="WK")?"✓":"0/1"}</span><span>Bowlers ${bowl}/5</span></div><ol>${roster().map((x,i)=>x?`<li class="on" title="${esc(x.n)}"><i>${i+1}</i><span class="dx-face">${picture(x)}</span><em>${esc(x.n)}</em><small>${x.role}</small></li>`:`<li class="${i+1===slot?"next":""}"><i>${i+1}</i><em>${i+1===slot?esc(p.n):"Open"}</em></li>`).join("")}</ol></div>
+<div class="dx-tools"><div class="dx-slot"><button type="button" data-slot-by="-1" aria-label="Bat higher" ${open[0]===slot?"disabled":""}>−</button><span>Bats at <b>${slot}</b><small>${slot===best?"Best open spot":p.local?"":"Guest player"}</small></span><button type="button" data-slot-by="1" aria-label="Bat lower" ${open.at(-1)===slot?"disabled":""}>+</button></div><button type="button" class="dx-redraw" data-redraw-open ${s.rerolls<1||locked?"disabled":""}>Redraw<small>${locked?"Not this round":`${s.rerolls} left`}</small></button></div>
+<button type="button" class="dx-go" data-pick="${p.id}">Add to my XI</button></div></section>`;
   }
+  function readyHTML(){
+    const picked=roster(),legal=picked.some(p=>p.role==="WK")&&picked.filter(E.canBowl).length>=5,a=D.teamAnalysis(picked),rated=s.showRatings!==false;
+    return `<section class="dx dx-ready"><div class="dx-top"><h1>Your XI is ready</h1>${pictureSwitch()}<button type="button" class="dx-menu" data-menu aria-label="Menu"><i></i></button></div><div class="dx-verdict"><h2>${esc(a.identity)}</h2><p><b>Strengths:</b> ${esc(a.strengths.join(", ")||"An even side")}</p><p><b>Watch:</b> ${esc(a.concerns.join(", ")||"No clear weakness")}</p><label>Captain <select id="captain">${picked.map(p=>`<option value="${p.id}" ${Number(s.captain)===p.id?"selected":""}>${esc(p.n)}</option>`).join("")}</select></label></div>
+<ol class="dx-list">${picked.map((p,j)=>`<li><i>${j+1}</i><span class="dx-face">${picture(p)}</span><span class="dx-who"><b>${esc(p.n)}</b><small>${esc(roleName[p.role])}${p.country===s.team?"":` · ${teamCode(p.country)} guest`}</small></span>${rated?`<strong>${p.ov}</strong>`:""}<button type="button" data-move="${j+1},-1" aria-label="Move ${esc(p.n)} up" ${j?"":"disabled"}>▲</button><button type="button" data-move="${j+1},1" aria-label="Move ${esc(p.n)} down" ${j<10?"":"disabled"}>▼</button></li>`).join("")}</ol>${legal?`<div class="dx-foot"><button type="button" class="dx-go" data-start>Start the ${kind==="tests"?"series":"tournament"}</button></div>`:""}</section>`;
+  }
+  function countryHTML(){
+    const stars=CricketPlayers.build(kind);
+    return `<section class="dx dx-country"><div class="dx-top"><a class="dx-back-link" href="/cricket/">‹ Games</a></div><h1>${esc(fmt)}</h1><p class="dx-lead">Pick your country, then draft your XI. ${kind==="tests"?"Win a series of three Tests.":"Three group matches, a semi-final and the final."}</p><div class="dx-nations">${teams.map(t=>`<button type="button" data-team="${t}" style="--kit:${kits[t][0]}"><span aria-hidden="true">${art?art.cartoon(stars.find(p=>p.country===t),{mood:"idle",whites:kind==="tests"}):""}</span><b>${t}</b></button>`).join("")}</div></section>`;
+  }
+  function openDialog(id,html){
+    const dlg=document.createElement("dialog");dlg.id=id;dlg.className="dx-dialog";dlg.innerHTML=html;
+    dlg.addEventListener("cancel",()=>dlg.remove());app.append(dlg);dlg.showModal();
+  }
+  function closeDialog(){document.querySelector(".dx-dialog")?.remove?.()}
+  function menuDialog(){openDialog("draftMenu",`<h2>Menu</h2><button type="button" data-rating-toggle>${s.showRatings===false?"Show ratings":"Hide ratings"}</button><button type="button" data-restart>Start again</button><a href="/cricket/">All cricket games</a><button type="button" class="dx-close" data-close>Back to the draft</button>`)}
+  function redrawDialog(){const p=shown();openDialog("redrawMenu",`<h2>Redraw</h2><p>You have ${s.rerolls} left for the whole draft.</p><button type="button" data-redraw>All five cards<small>Uses 1</small></button><button type="button" data-hold-redraw ${s.rerolls<2?"disabled":""}>Keep ${esc(p.n)}<small>Redraws the other four. Uses 2</small></button><button type="button" class="dx-close" data-close>Cancel</button>`)}
   function teamSheet(canMove){
     return `<div class="slots">${roster().map((p,j)=>`<div class="slot${p?'':' empty'}"><span class="num">${j+1}</span>${p?esc(p.n):j<2?'Opener':`Batting at ${j+1}`}${p?`<small>${esc(p.role)}${p.country===s.team?'':` · ${teamCode(p.country)}`}</small>${s.showRatings!==false?`<b>${p.ov}</b>`:''}`:''}${p&&canMove?`<span class="move"><button type="button" data-move="${j+1},-1" aria-label="Move ${esc(p.n)} up" ${j?'':'disabled'}>▲</button><button type="button" data-move="${j+1},1" aria-label="Move ${esc(p.n)} down" ${j<10?'':'disabled'}>▼</button></span>`:''}</div>`).join('')}</div>${canMove?'<p class="foot">Use the arrows to change your batting order before the match starts.</p>':''}`;
   }
@@ -415,6 +451,7 @@
     }
     s.history||=[];s.history.push({stage:s.stage,opponent:s.opp,result:s.result,score:s.score.slice()});
     add(s.result);
+    bankTrophy();
     emit("result",{format:kind,winner:win,won:win===s.team,text:headline,champion:!!s.champion});
     save();
     render();
@@ -594,8 +631,9 @@
   function render() {
     const expanded = [...(app.querySelectorAll?.("details") || [])].map((node) => node.open);
     const active = document.activeElement;
-    const focusKey=["play","speed","ball","over","moment","plan","bowler","nextIn","toss","move","hold"].find(k=>active?.dataset?.[k]!==undefined), attr=focusKey&&"data-"+focusKey.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
-    const focusTarget = active?.id ? `#${active.id}` : focusKey ? (active.dataset[focusKey]===""?`[${attr}]`:`[${attr}="${active.dataset[focusKey]}"]`) : null;
+    const focusKey=["play","speed","ball","over","moment","plan","bowler","nextIn","toss","move","show","slotBy","pictures","pick"].find(k=>active?.dataset?.[k]!==undefined), attr=focusKey&&"data-"+focusKey.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
+    const focusTarget = active?.id ? `#${active.id}` : focusKey ? (active.dataset[focusKey]===""||focusKey==="pick"?`[${attr}]`:`[${attr}="${active.dataset[focusKey]}"]`) : null;
+    document.body?.classList?.toggle("drafting",!s||!s.draftReady);
     document.body?.classList?.toggle("match-active",!!s&&!!s.draftReady&&!s.dashboard);
     document.body?.classList?.toggle("season-dashboard",!!s&&!!s.dashboard);
     const line =
@@ -610,11 +648,12 @@
     if(hintNode)hintNode.textContent=!s?`${line} · Historical fantasy squads; ratings are game values.`:!s.draftReady?`One keeper, five bowlers and at most four guests`:s.done?s.result:(kind==="tests"?`Day ${s.day} of 5 · two innings each · Declaration and draw remain in your hands.`:`${limit} overs · batting positions and bowling rotation matter`);
     if(progressNode)progressNode.innerHTML=!s?"":!s.draftReady?Array.from({length:11},(_,j)=>`<i class="${j<s.picks.length?'done':j===s.picks.length?'now':''}"></i>`).join(""):Array.from({length:kind==="tests"?3:5},(_,j)=>`<i class="${j<=s.round?'done':''}"></i>`).join("");
     const matchContext=document.querySelector("#matchContext");if(matchContext)matchContext.textContent=s?`${s.stage} · ${s.done?'FULL TIME':kind==='tests'?`Day ${s.day} of 5 · Innings ${s.innings+1}`:`Innings ${s.innings+1} · ${Math.floor(s.balls/6)} overs`}`:"";
-    if (!s) {
-      app.innerHTML = `${nav()}<section class="panel"><div class="row"><h2>Choose your national side</h2><span>${fmt}</span></div><p class="muted">Draft at least seven of your own legends, plus up to four guests from other countries. Players come from every era and ratings are game values.</p><div class="cards teams">${teams.map((t,i) => `<button class="primary" data-team="${t}">${t} <span aria-hidden="true">→</span></button>`).join("")}</div></section>`;
+    if (!s || !s.draftReady) {
+      app.innerHTML = s ? draftHTML() : countryHTML();
+      view.flip = false;
+      if (focusTarget) app.querySelector?.(focusTarget)?.focus?.({ preventScroll: true });
       return;
     }
-    if (!s.draftReady) { app.innerHTML = draftHTML(); return; }
     if(s.dashboard){app.innerHTML=dashboardHTML();return;}
     const i = s.innings,
       bat = teamAt(i),
@@ -653,12 +692,15 @@
       return;
     }
     const pick=e.target.closest("[data-pick]");
-    if(pick){pendingPick=Number(pick.dataset.pick);const player=pool().find(p=>p.id===pendingPick),missing=Array.from({length:11},(_,i)=>i+1).filter(n=>!s.picks.some(p=>p.slot===n));if(typeof document.createElement!=="function"){takePick(pendingPick,missing[0]||1);return;}const data=typeof window!=="undefined"?window.cricketPortraits:null,item=data?.international?.[player.n],dlg=document.createElement("dialog");dlg.id="pickModal";const best=bestSlot(player),show=s.showRatings!==false&&!s.draft?.hidden;dlg.innerHTML=`<div class="row"><h2>${esc(player.n)}</h2><button type="button" class="close" data-pick-cancel aria-label="Close">×</button></div><div class="pick-profile">${playerKit(player,show)}<div><span class="role">${esc(roleName[player.role])} · ${esc(player.country)}</span>${show?`<p class="pick-skills">Batting <b>${player.bat}</b> · Power <b>${player.power}</b>${player.bwl===null?'':`<br>Bowling <b>${player.bwl}</b> · Economy <b>${player.eco}</b>`}</p>${traits(player)}`:''}${item?`<p class="muted"><a href="${item.source}" target="_blank" rel="noopener noreferrer">Photo source</a></p>`:""}</div></div><button type="button" class="primary" data-slot-confirm="${best}">Pick to bat at ${best}</button><p class="muted">Or choose another position:</p><div class="slot-grid" role="group" aria-label="Open batting positions">${missing.filter(n=>n!==best).map(n=>`<button type="button" data-slot-confirm="${n}" aria-label="Bat at ${n}">${n}</button>`).join("")}</div>`;dlg.addEventListener("cancel",()=>{pendingPick=null;dlg.remove()});app.append(dlg);dlg.showModal();return;}
-    if(e.target.closest("[data-pick-cancel]")){document.querySelector("#pickModal")?.remove();pendingPick=null;return;}
-    const slotPick=e.target.closest("[data-slot-confirm]");if(slotPick&&pendingPick!==null){const id=pendingPick,slot=slotPick.dataset.slotConfirm;document.querySelector("#pickModal")?.remove();pendingPick=null;takePick(id,slot);return;}
+    if(pick){const p=s.offers.find(x=>x.id===Number(pick.dataset.pick));if(p)takePick(p.id,p===shown()?shownSlot(p):bestSlot(p));return;}
+    const show=e.target.closest("[data-show]");if(show){const id=Number(show.dataset.show);if(id!==shown().id){view={id,slot:null,flip:true};render();}return;}
+    const step=e.target.closest("[data-slot-by]");if(step){const open=openSlots(),at=open.indexOf(shownSlot(shown()))+Number(step.dataset.slotBy);if(open[at]){view.slot=open[at];render();}return;}
+    const pictures=e.target.closest("[data-pictures]");if(pictures){art?.setMode(pictures.dataset.pictures);render();return;}
+    if(e.target.closest("[data-menu]")){menuDialog();return;}
+    if(e.target.closest("[data-redraw-open]")){redrawDialog();return;}
+    if(e.target.closest("[data-close]")){closeDialog();return;}
     if(e.target.closest("[data-redraw]")){redraw();return;}
-    if(e.target.closest("[data-hold-redraw]")){redraw(true);return;}
-    const hold=e.target.closest("[data-hold]");if(hold){const id=Number(hold.dataset.hold);s.draft.heldId=s.draft.heldId===id?null:id;save();render();return;}
+    if(e.target.closest("[data-hold-redraw]")){s.draft.heldId=shown().id;redraw(true);return;}
     const move=e.target.closest("[data-move]");if(move){const [slot,by]=move.dataset.move.split(",").map(Number);moveSlot(slot,by);return;}
     const toss=e.target.closest("[data-toss]");if(toss){if(s.tossWon&&!s.score.some(x=>x!==null)){s.firstBatTeam=toss.dataset.toss==="bat"?s.team:s.opp;save();render();}return;}
     const plan=e.target.closest("[data-plan]");if(plan){s.tactic=plan.dataset.plan;save();render();return;}
@@ -684,7 +726,7 @@
     if(e.target.closest("[data-dashboard-open]")){stopPlayback();s.dashboard=true;s.dashboardTab="Season";save();render();return;}
     const dashboardTab=e.target.closest("[data-dashboard-tab]");if(dashboardTab){stopPlayback();s.dashboardTab=dashboardTab.dataset.dashboardTab;save();render();return;}
     if(e.target.closest("[data-resume]")){stopPlayback();s.dashboard=false;save();render();return;}
-    if(e.target.closest("[data-restart]")){confirmRestart();return;}
+    if(e.target.closest("[data-restart]")){closeDialog();confirmRestart();return;}
     if(e.target.closest("[data-restart-cancel]")){document.querySelector("#restartModal")?.remove();return;}
     if (e.target.closest("[data-reset]")) {
       stopPlayback(); s = null;
@@ -703,5 +745,6 @@
   document.addEventListener?.("visibilitychange", () => { if (document.hidden) stopPlayback(); });
   if (typeof window !== "undefined") window.addEventListener("pagehide", stopPlayback);
   migrate();
+  if (s?.done && !s.banked) { bankTrophy(); if (s.banked) save(); }
   render();
 })();

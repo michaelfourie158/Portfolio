@@ -32,9 +32,11 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] Look agreed, with mockups of the match, card and home screens
 - [x] Cartoon version of all 160 legends (`cricket/avatars.js`)
 - [ ] Match screen in the new look (step 3 session)
-- [ ] Draft with flipping player cards
-- [ ] Home screen
-- [ ] Our own copies of player photos, with credits, and the Cartoon/Photos switch
+- [x] Draft with flipping player cards (`cricket/draft.css`, draft part of `play.js`)
+- [x] Home screen with Continue and trophies (`cricket/index.html`, `home.css`, `home.js`)
+- [ ] Season, fixtures and stats screens in the new look
+- [x] Cartoon/Photos switch in the draft
+- [ ] Our own copies of player photos, with credits
 - [ ] SA20 in the new look
 
 ## 4. A feel for each format
@@ -43,8 +45,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [ ] Tests: wearing pitch, new ball and follow-on
 
 ## 5. Reasons to come back
-- [ ] New hub page with "continue your game"
-- [ ] Trophies
+- [x] New hub page with "continue your game"
+- [x] Trophies
 - [ ] A Daily for every format
 - [ ] Result cards to share
 
@@ -57,4 +59,4 @@ Accounts come first, so a long career can't be lost with a cleared browser. Play
 - [ ] Decide what a career is: running a team, or being one player
 
 ## Waiting on Michael
-- [ ] Connect the SA20 leaderboard: add a D1 binding named `SA20_DB` in the Cloudflare Pages settings, then redeploy
+- [x] Connect the SA20 leaderboard in Cloudflare (`SA20_DB`)
