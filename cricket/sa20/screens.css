@@ -1,0 +1,291 @@
+/* SA20's own draft, season and dialog styles. Builds on draft.css and season.css, which the other games share. */
+body:is(.drafting,.season-dashboard){background:var(--stadium);color:#fff}
+body:is(.drafting,.season-dashboard):not(.nopicks) .game-about,
+body:is(.drafting,.season-dashboard):not(.nopicks):not(.show-offline) .offline-status{display:none}
+.dx details summary,#modal summary{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--gold);font-weight:700;cursor:pointer}
+.dx details summary::before,#modal summary::before{content:"▸"}
+.dx details[open]>summary::before,#modal details[open]>summary::before{content:"▾"}
+.dx h3,#modal h3{margin:8px 0 2px;color:inherit;font:var(--display);font-size:21px;letter-spacing:0}
+.dx h4,#modal h4{margin:10px 0 0;font:700 15px var(--body-font)}
+
+/* Draft */
+.dx .sa-chip{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;max-width:470px;min-height:44px;margin:0 auto;padding:4px 12px;background:var(--night);text-align:left;flex:none}
+.sa-chip span{font-size:13px;font-weight:500;white-space:nowrap}
+.dx-draft .dx-round{width:100%}
+.dx .dx-round .sa-event{margin-top:3px;font-size:14px}
+.sa-open{position:absolute;inset:0;z-index:1;width:100%;padding:0;background:transparent;border-radius:18px}
+.dx .sa-open{background:transparent}
+.dx-card>.dx-credit{z-index:2;right:6px;top:calc(100% - 172px);bottom:auto}
+.dx .dx-card:has(.sa-open:focus-visible){outline:3px solid #fff;outline-offset:4px;border-radius:18px}
+.sa-mystery{position:absolute;inset:0;display:grid;place-items:center;font:var(--display);font-size:150px;color:var(--num)}
+.dx-art:has(.toon-photo)>.toon-frame .toon{visibility:hidden}
+.dx-art .toon-frame .toon-photo{z-index:1}
+.dx-ov{z-index:2}
+.dx-ov b{min-width:1ch}
+.dx-xi li button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;height:100%;gap:10px;cursor:pointer;font:inherit;color:inherit}
+.dx .dx-xi li button{font:inherit;color:inherit;border-radius:6px}
+.dx-xi li button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.dx-xi li button i{font-style:normal}
+.dx-xi li button em,.dx-xi li button small,.dx-xi li.on button i{display:none}
+.dx-xi li.on button .dx-face{flex:none;width:100%;height:100%}
+.dx .dx-counts{flex-wrap:nowrap;gap:8px;font-size:13px;white-space:nowrap}
+.dx .dx-counts b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dx-card:not(:has(.toon-photo))>.dx-credit,#modal .sa-profile:not(:has(.toon-photo)) .sa-credit{display:none}
+.dx-ready .dx-top h1{font-size:26px}
+.dx button.dx-round{display:block;min-height:0;padding:0;background:transparent;border-radius:6px;font:inherit;text-align:center}
+.dx .dx-round span{display:block}
+.dx-tools.sa-one{grid-template-columns:minmax(0,1fr)}
+.dx-slot small{line-height:1.15}
+
+/* Ready */
+.dx-ready{gap:8px}
+.dx-ready .dx-verdict details p{font-size:14px}
+.dx .sa-odds{min-height:44px;margin-top:6px;background:var(--stadium)}
+.dx-ready>.setup{display:contents}
+.dx-ready .setup label{display:grid;gap:4px;margin:0;font:700 14px/1.3 var(--body-font);color:#fff}
+.dx .setup :is(select,input){display:block;width:100%;min-height:44px;margin:0;padding:0 10px;border:0;border-radius:8px;background:#fff;color:var(--gold-ink);font:700 16px var(--body-font);flex:none}
+.dx .setup .foot{margin:0;font-size:13px;color:#d5ebe0}
+.dx .setup .primary{order:3;position:sticky;bottom:6px;z-index:3;flex:none;width:100%;min-height:58px;margin:0 0 6px;background:var(--gold);color:var(--gold-ink);box-shadow:0 6px 0 var(--gold-edge);border-radius:10px;font:var(--display);font-size:31px}
+.dx-ready .dx-list{order:2}
+.dx .dx-list .sa-player{display:flex;align-items:center;gap:8px;flex:1;min-width:0;width:auto;height:auto;min-height:44px;padding:0;background:transparent;text-align:left}
+.dx .dx-list .sa-player .dx-who b{font-size:15px}
+.sa-lock{display:grid;place-items:center;width:28px;color:#b9d8ca}
+
+/* Season */
+.sx-top h1{overflow-wrap:anywhere}
+.sx .sa-track{gap:3px}
+.sx .sa-track b{font-size:13px}
+.sx-side .toon-frame .toon-photo{object-position:50% 10%}
+.sx-side .toon-frame:has(.toon-photo) .toon{visibility:hidden}
+.sx .sx-codes{margin-top:2px}
+.sx .sx-toss{margin-bottom:2px}
+.sa-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.dx .sa-links :is(button,a),.dx .sa-head button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 8px;border-radius:10px;background:var(--night);color:#fff;text-align:center;text-decoration:none;font:700 15px/1.15 var(--body-font)}
+.sx-verdict p{flex:1;font-size:14px}
+.dx .sx-verdict button{min-height:44px;padding:0 12px;background:var(--stadium);flex:none;max-width:88px}
+.sx-panel>p{margin-top:6px}
+.sx .sa-table th:first-child{width:27%;padding-left:4px}
+.sx .sa-table td:nth-child(6){width:17%}
+.sx .sa-table thead th:nth-child(6){width:17%}
+.dx .sa-table th button{width:100%;min-height:36px;padding:0;background:transparent;color:inherit;text-align:left;font:700 15px var(--body-font)}
+.sx .sa-table .sa-cut :is(th,td){border-bottom:3px dashed var(--turf)}
+.sa-table tr:nth-child(even){background:transparent}
+.sx .sx-results li{display:block;padding:0}
+.dx .sa-result{display:flex;gap:10px;align-items:flex-start;width:100%;padding:10px;background:transparent;text-align:left;font:500 15px/1.3 var(--body-font);border-radius:10px}
+.sa-result>span:last-child{display:grid;gap:1px;min-width:0;flex:1}
+.sa-result .sx-chip{font-size:15px}
+.sa-result .sx-chip[data-o=""]{background:var(--night);color:#fff}
+.dx .sa-result .dx-go{margin-top:8px;min-height:48px;font-size:26px}
+.sa-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.sx .sa-head h2{margin:0}
+.dx .sa-head button{background:var(--stadium)}
+.sx .sa-head select{flex:0 1 170px}
+.sx .sx-players{margin-top:8px}
+.sx .sx-players li>b{display:block;line-height:1.2;overflow-wrap:anywhere}
+.sx .sx-players li>b small{display:block}
+.sx .sx-players .sa-mine{box-shadow:inset 0 0 0 2px var(--gold)}
+.sx-trophy,.sx-end>svg{width:96px;height:84px}
+.sa-rank{color:var(--gold);font-weight:700}
+.sx .sx-hero>p{font-size:14px}
+.sx .sx-hero>.sx-stage{font-size:16px}
+.sx-hero>:is(.sx-panel,.duel,.p1-daily-results){flex:none}
+
+/* Season review, objectives and friend result */
+.sx .season-review>p{margin:6px 0;font-size:14px}
+.sx .review-awards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.sx .review-awards>div{display:grid;align-content:start;gap:2px;min-width:0;padding:8px;border:0;border-radius:10px;background:var(--panel);overflow-wrap:anywhere}
+.sx .review-awards small,.sx .p1-daily-results small{color:var(--gold);font:700 13px/1.25 var(--body-font);text-transform:none;letter-spacing:0}
+.sx .review-awards b{font-size:15px;line-height:1.2}
+.sx .review-awards span{color:#d5ebe0;font-size:13px}
+.sx .season-review .foot,.sx .review-compare p{margin:6px 0;color:#d5ebe0;font-size:13px}
+.sx .season-review :is(details,section){border:0;padding:0;margin:0;background:none}
+.sx .season-review ul{display:grid;gap:8px;margin:6px 0;font-size:14px}
+.sx :is(.season-review,.duel) table{width:100%;margin:6px 0;border-collapse:collapse;table-layout:fixed;overflow-wrap:anywhere}
+.sx :is(.season-review,.duel) :is(th,td){padding:6px 2px;border:0;border-bottom:1px solid #ffffff1f;background:none;color:#fff;font:500 13px/1.3 var(--body-font);text-align:left;letter-spacing:0}
+.sx :is(.season-review,.duel) th{font-weight:700;color:#b9d8ca}
+.sx :is(.season-review,.duel) tr{background:none}
+.sx .new-achievements{margin:6px 0;padding:8px 10px;border:0;border-radius:10px;background:var(--panel);color:#fff}
+.sx .new-achievements *{color:inherit}
+.sx .p1-daily-results{display:grid;gap:6px;margin:0;padding:12px;border:0;border-radius:12px;background:var(--night);color:#fff;text-align:left}
+.sx .p1-daily-results>div{display:grid;gap:2px}
+.sx .duel{margin:8px 0}
+.dx .sx-panel .edit{width:100%;min-height:44px;background:var(--stadium)}
+
+/* Page notes, offline box and how to play */
+body:is(.drafting,.season-dashboard)>main.wrap>:is(.game-about,.offline-status){box-sizing:border-box;width:calc(100% - 24px);max-width:720px;margin:12px auto;padding:16px;border:0;border-radius:12px;background:var(--night);color:#fff;font:500 15px/1.45 var(--body-font);box-shadow:none}
+body:is(.drafting,.season-dashboard) :is(.game-about,.offline-status) *{color:inherit;font-family:var(--body-font);letter-spacing:0;text-transform:none}
+body:is(.drafting,.season-dashboard) :is(.game-about,.offline-status) h2{margin:0 0 8px;font:var(--display);font-size:27px}
+body:is(.drafting,.season-dashboard) .game-about p{margin:8px 0;font-size:15px}
+body:is(.drafting,.season-dashboard) .game-about a{color:var(--gold)}
+body:is(.drafting,.season-dashboard) .offline-status :is(p,summary){font-size:14px}
+body:is(.drafting,.season-dashboard) .offline-status summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+body:is(.drafting,.season-dashboard) .offline-status button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--stadium)}
+body:is(.drafting,.season-dashboard)>main.wrap>#oldnote.foot{display:block;margin:12px 16px;color:#fff;font-size:13px}
+body:is(.drafting,.season-dashboard) .p1-achievement-toast{margin:0;padding:10px 16px;border:0;border-radius:0;background:var(--night);color:var(--gold);font:700 14px var(--body-font)}
+body:is(.drafting,.season-dashboard)>.save-recovery-notice{margin:0;padding:10px 16px;background:var(--night);color:#fff;font:500 14px var(--body-font)}
+
+/* Dialogs: dark night panels, the same family as dx-dialog. */
+#modal{box-sizing:border-box;width:min(440px,calc(100% - 20px));max-height:calc(100dvh - 20px);overflow-x:hidden;overflow-y:auto;padding:16px;border:0;border-radius:16px;background:var(--night);color:#fff;font:500 15px/1.4 var(--body-font)}
+#modal:has(.inning),#modal:has(#results),#modal:has(.ct){width:min(625px,calc(100% - 20px))}
+#modal::backdrop{background:#04120fcc;backdrop-filter:none}
+#modal *{box-sizing:border-box;font-family:var(--body-font);letter-spacing:0;text-transform:none}
+#modal>.row{position:sticky;top:-16px;z-index:4;display:flex;align-items:start;justify-content:space-between;gap:10px;margin:-16px -16px 8px;padding:12px 12px 8px 16px;background:var(--night)}
+#modal h2{margin:4px 0;font:var(--display);font-size:30px;color:#fff;min-width:0;overflow-wrap:anywhere}
+#modal h3,#modal .sx-cap{font-family:"Barlow Condensed",Impact,sans-serif}
+#modal :is(p,ul,ol){margin:8px 0}
+#modal ul{padding-left:18px}
+#modal :is(p,li,span,small,b,strong,label,div,td,th){color:inherit}
+#modal small{font-size:13px;font-weight:500}
+#modal a{color:var(--gold)}
+#modal :is(.muted,.dim,.foot,.p1-small){margin:6px 0;color:#c4ded2;font-size:13px}
+body.drafting #modal .foot{display:block;padding:0;border:0;text-align:left}
+#modal :where(button,a.primary,a[download]):where(:not(.swatch)){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:var(--stadium);color:#fff;font:700 15px/1.2 var(--body-font);text-align:center;text-decoration:none;cursor:pointer;box-shadow:none}
+#modal button:disabled{opacity:.45;cursor:default}
+#modal :is(button,a,select,input,summary,textarea):focus-visible{outline:3px solid #fff;outline-offset:2px}
+#modal :is(button,a):is(.primary,.on,[aria-pressed=true]):not(.swatch){background:var(--gold);color:var(--gold-ink)}
+#modal .primary{width:100%;margin-top:10px}
+#modal .edit{width:100%;margin-top:8px}
+#modal>.row .close{flex:none;width:44px;height:44px;padding:0;background:var(--stadium);color:#fff;font-size:32px;line-height:1}
+#modal :is(input,select,textarea){width:100%;min-height:44px;margin:4px 0 8px;padding:8px 10px;border:0;border-radius:8px;background:#fff;color:var(--gold-ink);font-size:16px}
+#modal input[type=file]{font-size:13px}
+#modal table{width:100%;margin-top:8px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#modal :is(th,td),#modal tr:nth-child(even) :is(th,td){padding:7px 3px;border:0;border-bottom:1px solid #ffffff1f;background:none;color:#fff;font-size:14px;text-align:right}
+#modal tr{background:none}
+#modal th{color:#b9d8ca;font-size:13px}
+#modal :is(th,td):first-child,#modal tr:nth-child(even) :is(th,td):first-child{text-align:left}
+#modal #results :is(th,td):nth-child(2){text-align:left}
+#modal #results td button,#modal .ct td button{justify-content:flex-start;width:100%;padding:6px 8px;text-align:left}
+#modal .breakdown td{background:var(--panel);text-align:left;padding:10px}
+#modal .inning h3{margin:12px 0 4px;padding:8px 10px;border-radius:8px;background:var(--panel)}
+#modal .inning .dim{margin:0;font-size:13px}
+#modal .slot{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:6px;padding:8px 10px;border:0;border-radius:10px;background:var(--panel);color:#fff;text-align:left;justify-content:flex-start}
+#modal .slot :is(strong,small){margin-left:auto}
+#modal .num{color:var(--gold);border:0}
+#modal .detail{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+#modal .detail span{padding:8px;border-radius:8px;background:var(--panel);font-size:13px}
+#modal .detail b{display:block;font:var(--display);font-size:25px;color:var(--gold)}
+#modal .sa-profile{position:relative;width:180px;margin:0 auto;border-radius:12px;background:var(--kit);overflow:hidden;aspect-ratio:270/210}
+#modal .sa-profile .toon-frame{height:100%}
+#modal .sa-profile .toon-frame:has(.toon-photo) .toon{visibility:hidden}
+#modal .sa-credit{position:absolute;right:0;bottom:0;display:flex;align-items:end;min-height:44px;padding:0 8px 4px;color:#fff;font-size:13px;text-shadow:0 0 4px #000,0 0 2px #000}
+#modal .tabs,#modal .pair,#modal .match-menu-actions{display:flex;gap:8px;margin:8px 0}
+#modal :is(.tabs,.pair,.match-menu-actions)>*{flex:1;width:auto;margin:0}
+#modal .whatsapp{width:100%}
+#modal .rulebrief{padding:10px;border-radius:10px;background:var(--panel)}
+#modal .swatch{width:44px;height:44px;min-height:44px;border:0;border-radius:50%}
+#modal .swatch[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
+#modal form>.row{display:flex;flex-wrap:wrap;gap:10px}
+#modal .dx-list{display:grid;gap:6px;padding:0;list-style:none}
+#modal .dx-list li{display:flex;align-items:center;gap:8px;min-height:52px;margin:0;padding:4px 10px;border-radius:10px;background:var(--panel)}
+#modal .dx-list i{width:20px;font-style:normal;font-weight:700}
+#modal .dx-list .dx-face{width:42px;height:42px}
+#modal .dx-who{flex:1;min-width:0;line-height:1.2}
+#modal .dx-who :is(b,small){display:block}
+#modal .dx-list strong{font:var(--display);font-size:25px;color:var(--gold)}
+#modal .retain-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#modal .retain-card{display:grid;justify-items:start;gap:2px;margin:0;text-align:left}
+#modal .retain-card span{font-size:13px;font-weight:500}
+#modal .retain-position{display:grid;gap:4px;margin:8px 0}
+#modal .manage-list{display:grid;gap:6px;padding:0;list-style:none}
+#modal .manage-row{display:flex;gap:8px;align-items:center;margin:0;padding:8px;border:0;border-radius:10px;background:var(--panel)}
+#modal .manage-order{font-weight:700;color:var(--gold);min-width:18px}
+#modal .manage-who{display:grid;gap:2px;flex:1;min-width:0;text-align:left}
+#modal .manage-who :is(small,span){font-size:13px}
+#modal .manage-move{display:grid;gap:4px}
+#modal .manage-move button{width:44px;padding:0}
+#modal .manage-controls{display:grid;gap:4px}
+#modal .manage-actions{display:flex;flex-wrap:wrap;gap:8px}
+#modal .manage-actions button{flex:1}
+#modal .ach-grid{display:grid;grid-template-columns:1fr;gap:6px}
+#modal .ach-grid .slot{display:grid;justify-items:start;gap:2px;margin:0}
+#modal .ach-grid .slot small{margin:0}
+#modal .ach-grid .you{box-shadow:inset 0 0 0 2px var(--gold)}
+#modal .league-list{display:grid;gap:6px;padding:0;list-style:none}
+#modal .league-row{display:flex;justify-content:space-between;gap:10px;padding:10px;border:0;border-radius:10px;background:var(--panel)}
+#modal .league-row>div{display:grid;gap:2px;min-width:0;background:none}
+#modal .p1-fit,#modal .p1-match-report,#modal .prebrief{margin:8px 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#fff}
+#modal .p1-match-report :is(h2,h3,small){color:var(--gold)}
+#modal .p1-observe,#modal .p1-scoreline{padding:10px;border:0;border-radius:10px;background:var(--panel)}
+#modal .p1-report-actions{display:grid;gap:8px}
+#modal .p1-report-actions button{width:100%;margin:0}
+#modal .venue-profile{background:none;border:0;padding:0}
+#modal .mx-options,#modal textarea{width:100%}
+
+/* Menu */
+#modal .sa-menu{display:grid;gap:8px}
+#modal .sa-menu>:is(a,button),#modal .sa-grid>:is(a,button){display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:0;padding:8px 12px;border:0;border-radius:10px;background:var(--stadium);color:#fff;font:700 15px/1.2 var(--body-font);text-align:center;text-decoration:none}
+#modal .sa-menu [aria-current=page]{box-shadow:inset 0 0 0 3px var(--gold)}
+#modal .sa-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#modal .sa-grid>:is(a,button){min-height:44px;background:var(--panel);font-size:14px}
+#modal .sa-menu>.sa-restart{background:var(--red)}
+#modal .sa-menu p{margin:0;font-size:13px;color:#c4ded2}
+
+@media(min-width:900px){
+.dx-draft .sa-chip{max-width:520px}
+.dx-draft .dx-xi li button{justify-content:flex-start;padding:0 10px 0 6px}
+.dx-draft .dx-xi li button i{width:20px;text-align:center}
+.dx-draft .dx-xi li button em,.dx-draft .dx-xi li button small,.dx-draft .dx-xi li.on button i{display:block}
+.dx-draft .dx-xi li button em{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-draft .dx-xi li.on button .dx-face{display:block;width:30px;height:100%;border-radius:0}
+.dx-ready{grid-template-rows:auto auto auto auto auto 1fr}
+.dx-ready>*{grid-column:1}
+.dx-ready>.dx-top{grid-column:1/-1}
+.dx-ready>.dx-list{grid-column:2;grid-row:2/8}
+.dx-ready .setup .primary{position:static}
+.sx .sx-season{align-items:start}
+}
+/* Short and narrow phones: the card takes whatever height is left, so the gold button stays on screen. */
+@media(max-width:899px){
+.dx.dx-draft{gap:8px}
+.dx-draft .dx-stage{gap:8px}
+.dx-draft .dx-card{flex:1 1 0;height:auto;min-height:232px;max-height:384px}
+.dx-draft .dx-hand,.dx-draft .dx-round{flex:none}
+}
+@media(max-width:899px) and (max-height:700px){
+.dx.dx-draft{padding:8px 12px 12px;gap:6px}
+.dx-draft .dx-stage{gap:6px}
+.dx-draft .dx-card{min-height:214px}
+.dx-draft .dx-round>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-draft .dx-info{padding:6px 10px}
+.dx-draft .dx-info h2{font-size:27px}
+.dx-draft .dx-stats{min-height:26px}
+.dx-draft .dx-note{min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-draft .dx-hand b{font-size:24px}
+.dx-draft .dx-xi{padding:6px 8px}
+.dx-draft .dx-go{min-height:52px}
+.dx-draft .dx-card>.dx-credit{top:calc(100% - 150px)}
+.dx-draft .sa-chip{min-height:40px}
+}
+@media(max-width:899px) and (max-height:600px){
+.dx.dx-draft{gap:5px;padding-top:6px;padding-bottom:10px}
+.dx-draft .dx-stage{gap:5px}
+.dx-draft .dx-card{min-height:184px}
+.dx-draft .dx-note,.dx-draft .dx-round.sa-has-event>span:not(.sa-event){display:none}
+.dx-draft .dx-hand{padding-top:4px}
+.dx-draft .dx-hand button{padding:3px 2px}
+.dx-draft .dx-hand small{display:none}
+.dx-draft .dx-xi li{height:26px}
+.dx-draft .dx-xi ol{margin-top:4px}
+.dx-draft .dx-go{min-height:48px;font-size:27px}
+}
+@media(max-width:350px){
+.dx .dx-counts{gap:5px}
+.dx-draft .dx-counts b{display:none}
+.dx-ready .dx-list li{gap:5px;padding-left:6px}
+.dx-ready .dx-list i{width:16px}
+.dx-ready .dx-list .dx-face{width:30px;height:30px}
+.dx-ready .dx-list strong{font-size:21px}
+.dx.dx-draft{padding-left:8px;padding-right:8px}
+.dx-draft .dx-tools{grid-template-columns:minmax(0,1fr) 72px;gap:6px}
+.dx-draft .dx-tools.sa-one{grid-template-columns:minmax(0,1fr)}
+.dx .dx-redraw{padding:0 2px}
+.dx-draft .dx-slot{grid-template-columns:44px minmax(0,1fr) 44px}
+.sx .sx-top h1{font-size:26px}
+.sx .sa-track{gap:2px}
+.sx .sa-table :is(th,td){font-size:13px}
+.sx .sa-table th button{font-size:13px}
+.sx .review-awards>div{padding:6px}
+#modal .detail{grid-template-columns:1fr 1fr}
+#modal .retain-grid{grid-template-columns:1fr}
+}
+#modal .dx-round>span{display:block;margin:8px 0}
