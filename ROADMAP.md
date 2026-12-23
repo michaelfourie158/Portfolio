@@ -8,11 +8,11 @@ SA20 XI is the original and has the most features. T20, ODI and Tests share a se
 Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you finish work (see CLAUDE.md).
 
 ## Where things stand
-- `main` is the live site. It has everything up to the season screens, published on 23 December.
-- `claude/cricket-sa20-look` holds the SA20 screens, the leaderboard fix and analytics, finished and tested but **not published**. It waits for Michael's go-ahead and his `STATS_KEY` secret.
+- `main` is the live site. It has everything built so far, published and checked on 23 December, including the SA20 screens, the leaderboard fix and analytics.
+- Start new work on a fresh branch from `claude/cricket-sa20-look` (same as `main`, plus the latest notes).
 
 ## Next step
-Publish `claude/cricket-sa20-look` once Michael agrees (see "Publishing the analytics" under Handover notes). After that, "A feel for each format".
+"A feel for each format", starting with T20 powerplay and death-over calls. See Handover notes.
 
 ## 1. Fix what was broken (published 23 December 2026)
 - [x] Tactics no longer win every match
@@ -49,7 +49,7 @@ Publish `claude/cricket-sa20-look` once Michael agrees (see "Publishing the anal
 - [x] Our own copies of 132 player photos, with credits at `/cricket/photos/`
 - [ ] Photos for the other 28 players (Wikimedia asked us to slow down)
 - [x] SA20 match screen in the new look
-- [x] SA20 draft and season screens in the new look (`cricket/sa20/screens.css`), not published yet
+- [x] SA20 draft and season screens in the new look (`cricket/sa20/screens.css`)
 - [ ] SA20 players get their own cartoon faces
 
 ## 4. A feel for each format
@@ -72,12 +72,13 @@ Publish `claude/cricket-sa20-look` once Michael agrees (see "Publishing the anal
 - [x] 404 page and redirects checked on the live site (they only work on Cloudflare)
 - [ ] Speed and accessibility check on a real phone
 
-## Analytics (built, not published yet)
+## Analytics (published 23 December 2026)
 - [x] Decide the setup: our own events in Cloudflare (Michael agreed, 23 December)
 - [x] Record what players do in all four games (`cricket/stats.js`)
 - [x] Private dashboard for Michael (`/cricket/stats/`), with "Don't count me here"
 - [x] Privacy note on the site (`/cricket/privacy/`)
-- [ ] Michael adds the `STATS_KEY` secret, then check saving on the real database
+- [x] `STATS_KEY` secret added, and the dashboard asks for it on the live site
+- [ ] Michael confirms the dashboard shows the test visit, which proves saving works on the real database
 
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
@@ -127,11 +128,6 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - Not counted: localhost, automated browsers (so not our Playwright checks), Do Not Track, and anyone who switched it off.
 - Limits: 10,000 batches a day, because the free database is shared with the leaderboard. A long period with lots of traffic may be too slow for the free plan; adding up each day once would fix that.
 
-### Publishing the analytics
-1. Michael adds `STATS_KEY` (a secret of 12 or more characters) to the Pages project in Cloudflare, for Production, before the publish. A later change needs a new deploy.
-2. Push `main`, wait for the `?v=` numbers to change, then run both playthroughs.
-3. Send one test batch, check the dashboard shows it, and tell Michael.
-
 ### Accounts and career mode
 - Saves are in the browser only: `cricket-<t20|odi|tests>-save-v1`, `cricket-trophies` and SA20's own keys. Accounts should import them.
 - Cloudflare already has a database (`SA20_DB`), so accounts can probably use the same setup.
@@ -144,6 +140,6 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 
 ## Waiting on Michael
 - [ ] Play a full match on a phone, with sound and vibration on
-- [ ] Agree to publish, and add the `STATS_KEY` secret in Cloudflare
-- [ ] After publishing: finish an SA20 Daily season and check the score reaches the leaderboard
+- [ ] Open the dashboard and check it shows at least one visit
+- [ ] Finish an SA20 Daily season and check the score reaches the leaderboard
 - [x] Connect the SA20 leaderboard in Cloudflare (`SA20_DB`)
