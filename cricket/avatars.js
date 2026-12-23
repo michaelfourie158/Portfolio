@@ -59,5 +59,5 @@
     const image = mode() === "photos" && photo?.url ? `<img class="toon-photo" src="${escape(photo.url)}" alt="${escape(player.n)}" loading="lazy" onerror="this.remove()">` : "";
     return `<span class="toon-frame">${cartoon(player, image ? { ...options, mood: "still" } : options)}${image}</span>`;
   }
-  root.CricketAvatar = Object.freeze({ cartoon, picture, mode, setMode });
+  root.CricketAvatar = Object.freeze({ cartoon, picture, mode, setMode, kits });
 })(typeof globalThis !== "undefined" ? globalThis : this);

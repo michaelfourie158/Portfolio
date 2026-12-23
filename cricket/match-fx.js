@@ -325,11 +325,19 @@
   /* ====================== Browser part ====================== */
   const doc = root.document, rnd = prng((Date.now() ^ 0x5f3759df) >>> 0), clock = () => root.performance.now();
   const track0 = createTracker, media = root.matchMedia ? root.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  let reducedOverride = null, host = null, ui = null, ctx = null, W = 0, H = 0, K = 1, dpr = 1, ground = null, crowd = [];
+  let reducedOverride = null, host = null, ui = null, ctx = null, W = 0, H = 0, K = 1, CY = 0, scene = "", options = {}, pendingResult = null, waiting = { shown: [], done: [] }, dpr = 1, ground = null, crowd = [];
   let track = track0(), talk = createCommentator(rnd), current = null, idleField = null, lastBall = null, lastAt = -1e9, raf = 0;
   let particles = [], excite = 0, shake = 0, cam = { x: 0, y: 0, z: 1 }, prevFrame = 0, wheels = {}, wheelOpen = false, sawActive = false, seen = false, wheelKey = null;
   const reduced = () => (reducedOverride == null ? media.matches : reducedOverride);
-  const X = (p) => W / 2 + p.x * K, Y = (p) => H / 2 + 3 + p.y * K * TILT - (p.z || 0) * K * LIFT;
+  const X = (p) => W / 2 + p.x * K, Y = (p) => CY + p.y * K * TILT - (p.z || 0) * K * LIFT;
+
+  // What the page knows about its players: { player(name), kit(team), squad(team) }. Everything has a fallback.
+  const legends = new Map((root.CricketPlayers ? root.CricketPlayers.build("t20") : []).map((p) => [p.n, p]));
+  const playerOf = (name) => (options.player && options.player(name)) || legends.get(name) || null;
+  function kitOf(team, ours, format) {
+    const k = (options.kit && options.kit(team)) || (root.CricketAvatar && root.CricketAvatar.kits && root.CricketAvatar.kits[team]) || (ours ? ["#ffd23f", "#0b3d2e", "#0b3d2e"] : ["#fffdf6", "#8c2f22", "#8c2f22"]);
+    return format === "tests" ? { shirt: "#fffdf6", cap: k[2] || k[0] } : { shirt: k[0], cap: k[2] || k[0] };
+  }
 
   /* ---------- Sound ---------- */
   const sound = (() => {
@@ -384,6 +392,7 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  const OPENING = "The players are out in the middle.";
   function mount() {
     if (host && host.isConnected) return true;
     host = doc.getElementById("matchFx");
@@ -394,9 +403,10 @@
     const wheel = el("button", "fx-btn fx-wheel", "Wagon wheel"), snd = el("button", "fx-btn fx-sound");
     wheel.type = snd.type = "button"; wheel.setAttribute("aria-pressed", "false");
     const legend = el("div", "fx-legend"); legend.hidden = true;
-    const talkBox = el("p", "fx-talk", "The players are out in the middle."), live = el("p", "fx-sr"); live.setAttribute("aria-live", "polite");
-    stage.append(canvas, legend, tag, burst, wheel, snd); host.append(stage, talkBox, live);
-    ui = { stage, canvas, tag, burst, wheel, snd, legend, talk: talkBox, live };
+    const talkBox = el("p", "fx-talk", OPENING), live = el("p", "fx-sr"); live.setAttribute("aria-live", "polite");
+    const pops = el("div", "fx-pops"); pops.setAttribute("aria-hidden", "true");
+    stage.append(canvas, legend, tag, burst, pops, talkBox, wheel, snd); host.append(stage, live);
+    ui = { stage, canvas, tag, burst, pops, wheel, snd, legend, talk: talkBox, live };
     ctx = canvas.getContext("2d");
     const label = () => { snd.textContent = sound.on ? "Sound on" : "Sound off"; snd.setAttribute("aria-pressed", String(sound.on)); };
     label();
@@ -409,7 +419,9 @@
     const w = ui.stage.clientWidth, h = ui.stage.clientHeight, ratio = Math.min(2, root.devicePixelRatio || 1);
     if (!w || !h || (w === W && h === H && ratio === dpr)) return;
     W = w; H = h; dpr = ratio;
-    K = Math.min(W / (2 * (R + STAND)), H / (2 * (R + 12) * TILT));
+    // The oval nearly fills the width; any spare height becomes sky and stands.
+    K = Math.min(W / (2 * (R + 4)), (H * 0.9) / (2 * (R + 6) * TILT));
+    CY = H - (R + 6) * TILT * K - Math.max(0, H - 2 * (R + 6) * TILT * K - 110) * 0.5;
     ui.canvas.width = Math.round(W * dpr); ui.canvas.height = Math.round(H * dpr);
     paintGround(); draw(clock());
   }
@@ -418,32 +430,51 @@
     const g = c.getContext("2d"); g.scale(dpr, dpr);
     return [c, g];
   }
-  const oval = (g, r) => { g.beginPath(); g.ellipse(W / 2, H / 2 + 3, r * K, r * K * TILT, 0, 0, Math.PI * 2); };
+  const oval = (g, r) => { g.beginPath(); g.ellipse(W / 2, CY, r * K, r * K * TILT, 0, 0, Math.PI * 2); };
+  // T20 at night, ODI in daylight, Tests on a pale day.
+  const SCENES = {
+    t20: { sky: ["#04120f", "#0c4a3a"], stand: "#0a3427", rail: "#ffd23f", edge: "#072f22", turf: ["#1f8f56", "#2fae66"], people: ["#1b7d58", "#0f5c40", "#2fbf7f", "#ffd23f", "#e2503f", "#e8f3ec"] },
+    odi: { sky: ["#5bb4ee", "#cfeaf8"], stand: "#2d6a86", rail: "#fffdf6", edge: "#1c5b3b", turf: ["#36a55f", "#4cc274"], people: ["#ffd23f", "#e8f3ec", "#e2503f", "#1d5f7e", "#7fd0f0", "#ffffff"] },
+    tests: { sky: ["#e9dcb8", "#fbf5e3"], stand: "#8d8467", rail: "#fffdf6", edge: "#4c7a4a", turf: ["#5aa35a", "#74ba6b"], people: ["#fffdf6", "#efe4c4", "#6f674e", "#c9b78a", "#a04a3b", "#ffffff"] },
+  };
   function paintGround() {
+    const look = SCENES[scene] || SCENES.t20, top = CY - (R + 6) * TILT * K, rail = Math.max(16, top - 6);
     let g; [ground, g] = layer();
-    g.fillStyle = "#08271f"; g.fillRect(0, 0, W, H);
-    oval(g, R + STAND); g.fillStyle = "#0b3d2e"; g.fill();
-    oval(g, R + 2.5); g.fillStyle = "#17603f"; g.fill();
-    oval(g, R); g.save(); g.clip();
-    for (let i = -8; i < 8; i++) { g.fillStyle = i % 2 ? "#23804f" : "#1f7549"; g.fillRect(W / 2 + i * 9 * K, 0, 9 * K + 1, H); }
+    const fill = (from, to, colours) => { const f = g.createLinearGradient(0, from, 0, to); f.addColorStop(0, colours[0]); f.addColorStop(1, colours[1]); return f; };
+    g.fillStyle = fill(0, top + 40, look.sky); g.fillRect(0, 0, W, H);
+    if (scene === "odi") { g.fillStyle = "#fff3b0"; g.beginPath(); g.arc(W * 0.5, rail * 0.45, 12, 0, 7); g.fill(); }
+    const bowl = () => { g.beginPath(); g.moveTo(0, rail + 26); g.quadraticCurveTo(W / 2, rail - 26, W, rail + 26); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); };
+    bowl(); g.fillStyle = look.stand; g.fill();
+    g.beginPath(); g.moveTo(0, rail + 26); g.quadraticCurveTo(W / 2, rail - 26, W, rail + 26); g.strokeStyle = look.rail; g.lineWidth = 3; g.stroke();
+    if (!scene || scene === "t20") if (rail > 52) for (const x of [W * 0.14, W * 0.86]) {
+      const y = Math.max(58, rail - 12), glow = g.createRadialGradient(x, y, 0, x, y, 78);
+      g.strokeStyle = "#0a2b20"; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 80); g.stroke();
+      glow.addColorStop(0, "rgba(234,255,244,.75)"); glow.addColorStop(1, "rgba(143,232,196,0)"); g.fillStyle = glow; g.fillRect(x - 78, y - 78, 156, 156);
+      g.fillStyle = "#0d3a2b"; g.fillRect(x - 29, y - 13, 58, 26); g.fillStyle = "#fff";
+      for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(x - 21 + (i % 5) * 10.5, y - 5 + (i > 4 ? 10 : 0), 3.6, 0, 7); g.fill(); }
+    }
+    oval(g, R + 3); g.fillStyle = look.edge; g.fill();
+    oval(g, R); g.save(); g.clip(); g.fillStyle = fill(CY - R * TILT * K, CY + R * TILT * K, look.turf); g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(255,255,255,.07)"; for (let i = -8; i < 8; i += 2) g.fillRect(W / 2 + i * 9 * K, 0, 9 * K, H);
     g.restore();
-    oval(g, R); g.lineWidth = Math.max(2, K * 1.1); g.strokeStyle = "#fffdf6"; g.stroke();
-    oval(g, 42); g.lineWidth = 1.2; g.setLineDash([5, 6]); g.strokeStyle = "#fffdf699"; g.stroke(); g.setLineDash([]);
-    g.fillStyle = "#d9c48c"; g.fillRect(X({ x: -4.6 }), Y({ y: -23 }), 9.2 * K, 44 * K * TILT);
-    g.fillStyle = "#cbb377"; g.fillRect(X({ x: -1.6 }), Y({ y: -16 }), 3.2 * K, 30 * K * TILT);
-    g.strokeStyle = "#fffdf6"; g.lineWidth = 1.2;
-    for (const y of [-16.5, -20, 14.5, 18]) { g.beginPath(); g.moveTo(X({ x: -4.4 }), Y({ y })); g.lineTo(X({ x: 4.4 }), Y({ y })); g.stroke(); }
-    const dots = prng(77), colours = ["#f2c230", "#fffdf6", "#c9553d", "#8fc3a5", "#5c8fb8", "#e9dfbf"];
+    oval(g, R - 2); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+    oval(g, 40); g.lineWidth = 1.5; g.setLineDash([6, 7]); g.strokeStyle = "rgba(255,255,255,.7)"; g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#e2c78a"; g.beginPath(); g.moveTo(X({ x: -4.6 }), Y({ y: -23 })); g.lineTo(X({ x: 4.6 }), Y({ y: -23 })); g.lineTo(X({ x: 6 }), Y({ y: 21 })); g.lineTo(X({ x: -6 }), Y({ y: 21 })); g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 1.6;
+    for (const y of [-16.5, 14.5]) { g.beginPath(); g.moveTo(X({ x: -4.6 }), Y({ y })); g.lineTo(X({ x: 4.6 }), Y({ y })); g.stroke(); }
+    const dots = prng(77);
     crowd = [0, 1, 2].map(() => {
       const [c, cg] = layer();
-      for (let i = 0; i < 230; i++) {
-        const a = dots() * Math.PI * 2, r = R + 4.5 + dots() * (STAND - 6), p = { x: Math.cos(a) * r, y: Math.sin(a) * r };
-        cg.fillStyle = pick(colours, dots); cg.globalAlpha = 0.5 + dots() * 0.45;
-        cg.beginPath(); cg.arc(X(p), Y(p), Math.max(1, K * 0.55), 0, 7); cg.fill();
+      bowlClip(cg, rail);
+      for (let i = 0; i < 420; i++) {
+        const x = dots() * W, y = rail - 10 + dots() * (H - rail + 10), dx = (x - W / 2) / K, dy = (y - CY) / K / TILT;
+        if (Math.hypot(dx, dy) < R + 5) continue;
+        cg.fillStyle = pick(look.people, dots); cg.beginPath(); cg.arc(x, y, 2, 0, 7); cg.fill();
       }
       return c;
     });
   }
+  function bowlClip(g, rail) { g.beginPath(); g.moveTo(0, rail + 30); g.quadraticCurveTo(W / 2, rail - 22, W, rail + 30); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.clip(); }
 
   /* ---------- Drawing people ---------- */
   function shadow(p, r, a = 0.28) { ctx.fillStyle = `rgba(4,25,18,${a})`; ctx.beginPath(); ctx.ellipse(X(p), Y({ x: p.x, y: p.y }), r * K, r * K * 0.45, 0, 0, 7); ctx.fill(); }
@@ -451,8 +482,11 @@
     const x = X(p), y = Y(p), u = K, run = o.run || 0, swing = Math.sin(run * 22) * (run ? 1.5 : 0.7), shirt = o.shirt, lean = o.dive || 0;
     shadow({ x: p.x, y: p.y }, 2);
     ctx.save(); ctx.translate(x, y); if (lean) ctx.rotate(lean);
-    ctx.lineCap = "round"; ctx.lineWidth = Math.max(1.4, u * 0.95); ctx.strokeStyle = o.legs || shirt;
+    ctx.lineCap = "round"; ctx.lineWidth = Math.max(1.4, u * 0.95); ctx.strokeStyle = o.legs || "#f4f6ef";
     ctx.beginPath(); ctx.moveTo(0, -3 * u); ctx.lineTo(-swing * u, 0); ctx.moveTo(0, -3 * u); ctx.lineTo(swing * u, 0); ctx.stroke();
+    // A pale edge keeps green kits visible on green turf.
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = Math.max(2.4, u * 2.1) + 1.4;
+    ctx.beginPath(); ctx.moveTo(0, -3.4 * u); ctx.lineTo(0, -5 * u); ctx.stroke();
     ctx.strokeStyle = shirt; ctx.lineWidth = Math.max(2.4, u * 2.1);
     ctx.beginPath(); ctx.moveTo(0, -3.4 * u); ctx.lineTo(0, -5 * u); ctx.stroke();
     ctx.lineWidth = Math.max(1.2, u * 0.75);
@@ -478,7 +512,7 @@
     if (!ctx || !W || !ground) return;
     const c = current, p = c ? clamp((now - c.t0) / c.dur) : 0, plan = c ? c.plan : null, d = c ? c.d : lastBall;
     const [r, k] = plan ? plan.split : [1, 1], q = plan ? clamp((p - k) / (1 - k)) : 0;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#08271f"; ctx.fillRect(0, 0, W, H);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#04120f"; ctx.fillRect(0, 0, W, H);
     ctx.save();
     if (shake > 0.02) ctx.translate(Math.sin(now / 13) * shake * 7, Math.cos(now / 17) * shake * 5);
     ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x * K, -cam.y * K * TILT); ctx.translate(-W / 2, -H / 2);
@@ -502,8 +536,8 @@
     ctx.globalAlpha = 1;
   }
   function paintPlay(p, q, r, k, plan, d) {
-    const us = !d || d.battingUs !== false, batShirt = us ? "#f2c230" : "#fffdf6", fieldShirt = us ? "#fffdf6" : "#f2c230";
-    const batCap = us ? "#0b3d2e" : "#8c2f22", fieldCap = us ? "#8c2f22" : "#0b3d2e", ball = plan ? ballAt(plan, p) : null;
+    const us = !d || d.battingUs !== false, batKit = kitOf(d && d.battingTeam, us, d && d.format), fieldKit = kitOf(d && d.bowlingTeam, !us, d && d.format);
+    const batShirt = batKit.shirt, batCap = batKit.cap, fieldShirt = fieldKit.shirt, fieldCap = fieldKit.cap, ball = plan ? ballAt(plan, p) : null;
     const fielders = plan ? plan.fielders : idleField || (idleField = planBall({ format: "t20", over: 0, type: "run", runs: 0 }, prng(3)).fielders);
     const first = plan && plan.segs[0], items = [], done = plan && q >= plan.revealQ, wicket = plan && plan.kind === "wicket";
     const up = [[-2, -9], [2, -9]], ready = [[-1.8, -3], [1.8, -3]], wings = [[-4.2, -5.4], [4.2, -5.4]];
@@ -603,15 +637,18 @@
       if (c.plan.stumpsAt && q >= c.plan.stumpsQ && !c.smashed) { c.smashed = true; sound.play("stumps"); }
       if (q >= c.plan.revealQ) reveal(c);
       if (p >= TAIL) c.done = true;
+
     }
     if (c && c.zoom > 1 && now < c.t0 + c.dur + 500) {
       const p = clamp((now - c.t0) / c.dur), k = c.plan.split[1], ball = ballAt(c.plan, p);
       if (ball && p > k && (c.plan.kind === "wicket" || c.plan.kind === "six")) {
         const z = c.plan.kind === "six" ? 1 + (c.zoom - 1) * 0.35 : c.zoom, lim = (v, half) => clamp(v, -half * (1 - 1 / z), half * (1 - 1 / z));
         const at = c.plan.stumpsAt && p > k ? c.plan.stumpsAt : ball;
-        target = { x: lim(at.x, W / 2 / K), y: lim(at.y, H / 2 / K / TILT), z };
+        target = { x: lim(at.x, W / 2 / K), y: lim(at.y + (CY - H / 2) / K / TILT, H / 2 / K / TILT), z };
       }
     }
+    // The last ball gets its moment before the result appears.
+    if (pendingResult && (!c || (c.done && now > c.t0 + c.dur + 700 / (c.d.speed || 1)))) flushResult();
     const ease = 1 - Math.exp(-dt * 9);
     cam.x = lerp(cam.x, target.x, ease); cam.y = lerp(cam.y, target.y, ease); cam.z = lerp(cam.z, target.z, ease);
     if (target.z === 1 && cam.z < 1.004) cam = { x: 0, y: 0, z: 1 };
@@ -620,60 +657,53 @@
     draw(now);
     const party = c && c.shown && c.party && !reduced() && now < c.revealAt + 2800;
     const zooming = c && c.zoom > 1 && now < c.t0 + c.dur + 520;
-    if (!host.hidden && ((c && !c.done) || particles.length || excite > 0 || shake > 0 || cam.z > 1 || zooming || party)) wake();
+    if (!host.hidden && ((c && !c.done) || particles.length || excite > 0 || shake > 0 || cam.z > 1 || zooming || party || pendingResult)) wake();
   }
 
   /* ---------- Bursts ---------- */
-  const STUMPS = '<svg viewBox="0 0 120 90" class="fx-svg"><g class="s1"><rect x="38" y="24" width="8" height="60" rx="3"/></g><g class="s2"><rect x="56" y="24" width="8" height="60" rx="3"/></g><g class="s3"><rect x="74" y="24" width="8" height="60" rx="3"/></g><g class="b1"><rect x="38" y="17" width="22" height="6" rx="3"/></g><g class="b2"><rect x="61" y="17" width="22" height="6" rx="3"/></g><circle class="ball" cx="60" cy="46" r="9"/></svg>';
-  const HANDS = '<svg viewBox="0 0 120 90" class="fx-svg fx-hands"><circle class="ball" cx="60" cy="44" r="13"/><path class="h1" d="M54 84C30 82 20 62 24 40c1-7 9-7 10 0l2 12c6-2 12 2 16 8z"/><path class="h2" d="M66 84c24-2 34-22 30-44-1-7-9-7-10 0l-2 12c-6-2-12 2-16 8z"/></svg>';
-  const FINGER = '<svg viewBox="0 0 120 90" class="fx-svg fx-finger"><path d="M52 88V14c0-9 14-9 14 0v32c12-2 20 4 20 14 0 14-6 22-12 28z"/></svg>';
-  const CUP = '<svg viewBox="0 0 120 90" class="fx-svg fx-cup"><path d="M36 8h48v22c0 18-10 28-20 31v10h14v11H42V71h14V61C46 58 36 48 36 30z"/><path class="ear" d="M36 14H20c0 18 6 27 18 28M84 14h16c0 18-6 27-18 28"/></svg>';
-  // A large player for the big moments. Arms are drawn raised; the CSS swings them up.
-  function hero(pose, shirt, trim) {
-    const bat = pose === "fifty" || pose === "hundred", bare = pose === "hundred", skin = "#8b5a3c";
-    const leg = (x) => `<rect x="${x}" y="112" width="15" height="44" rx="6" fill="#fffdf6"/>${bat ? `<path d="M${x - 2} 120h19v32h-19zM${x - 2} 130h19M${x - 2} 140h19" fill="#fffdf6" stroke="#9aa89e" stroke-width="1.5"/>` : ""}<rect x="${x - 3}" y="153" width="21" height="8" rx="4" fill="#26352f"/>`;
-    const hat = (y) => bat ? `<path d="M61 ${y}a19 19 0 0 1 38 0v3H61z" fill="${trim}"/><path d="M61 ${y + 3}h40M64 ${y + 10}h32M67 ${y + 16}h26" stroke="#26352f" stroke-width="2" fill="none"/>` : `<path d="M62 ${y}a18 17 0 0 1 36 0zM88 ${y - 3}h22v5H88z" fill="${trim}"/>`;
-    const arm = (x1, x2) => `<path d="M${x1} 76L${x2} 38" stroke="${shirt}" stroke-width="14" stroke-linecap="round"/><circle cx="${x2}" cy="33" r="8" fill="${bat ? "#fffdf6" : skin}" stroke="#26352f" stroke-width="1.5"/>`;
-    const left = bat ? '<path d="M44 34l-3-14" stroke="#26352f" stroke-width="6"/><path d="M34 22l-8-44 14-3 8 45z" fill="#e8c98a" stroke="#7a5c2a" stroke-width="2"/>' : "";
-    const right = bare ? `<g transform="translate(37 -24)">${hat(38)}</g>` : pose === "five" ? '<circle cx="118" cy="20" r="9" fill="#c5392b" stroke="#fffdf6" stroke-width="2"/>' : "";
-    return `<svg viewBox="0 -28 160 192" class="fx-hero fx-hero-${pose}"><g class="bod">${leg(62)}${leg(84)}<g class="al">${left}${arm(60, 45)}</g><g class="ar">${right}${arm(100, 116)}</g><rect x="55" y="64" width="50" height="54" rx="12" fill="${shirt}"/><path d="M55 92h50v8H55z" fill="${trim}"/><circle cx="80" cy="46" r="17" fill="${skin}"/>${bare ? '<path d="M63 44a17 17 0 0 1 34 0c-9-7-25-7-34 0z" fill="#23150d"/>' : hat(42)}<circle cx="74" cy="48" r="2" fill="#160d08"/><circle cx="87" cy="48" r="2" fill="#160d08"/><path d="M73 53h15a7.500 7.500 0 0 1-15 0z" fill="#fff"/></g></svg>`;
-  }
-  const kit = (us) => (us ? ["#f2c230", "#0b3d2e"] : ["#fffdf6", "#8c2f22"]);
-  const team = (us, cup) => `<div class="fx-team">${cup || ""}<div>${[0, 1, 2].map(() => hero("win", ...kit(us))).join("")}</div></div>`;
+  const CUP = '<svg viewBox="0 0 120 90" class="fx-cup" aria-hidden="true"><path d="M36 8h48v22c0 18-10 28-20 31v10h14v11H42V71h14V61C46 58 36 48 36 30z"/><path class="ear" d="M36 14H20c0 18 6 27 18 28M84 14h16c0 18-6 27-18 28"/></svg>';
   // One burst at a time. A small one never wipes out a big one that is still showing.
   const RANK = { champion: 9, won: 9, result: 9, hundred: 4, five: 4, wicket: 4, fifty: 3, six: 2, lastover: 2 };
-  function burst(kind, title, sub, svg, ms, stay) {
+  function burst(kind, title, sub, who, ms, stay) {
     const rank = RANK[kind] || 1, at = clock();
     if (rank < burst.rank && at < burst.until && ui.burst.firstChild) return;
     burst.rank = rank; burst.until = stay ? 0 : at + ms;
     const box = el("div", `fx-pop fx-${kind}`);
-    if (svg) { const s = el("div", "fx-emblem"); s.innerHTML = svg; box.append(s); }
+    if (kind === "champion") { const c = el("div", "fx-emblem"); c.innerHTML = CUP; box.append(c); }
     box.append(el("strong", "", title)); if (sub) box.append(el("span", "", sub));
     box.style.setProperty("--ms", `${ms}ms`);
     if (stay) box.classList.add("stay");
-    ui.burst.replaceChildren(box);
+    ui.burst.replaceChildren(box); popUp(who, ms, stay);
     root.clearTimeout(burst.timer);
-    if (!stay) burst.timer = root.setTimeout(() => box.remove(), ms);
+    if (!stay) burst.timer = root.setTimeout(() => { box.remove(); popUp([]); }, ms);
+  }
+  // The shared cartoon players jump up from the bottom of the ground.
+  function popUp(who, ms, stay) {
+    const cast = (who || []).filter(Boolean), whites = !!lastBall && lastBall.format === "tests";
+    ui.pops.className = `fx-pops${cast.length > 1 ? " team" : ""}${stay ? " stay" : ""}`; ui.stage.classList.toggle("has-pop", cast.length > 0);
+    if (!root.CricketAvatar || !cast.length) { ui.pops.replaceChildren(); return; }
+    ui.pops.style.setProperty("--ms", `${ms}ms`);
+    ui.pops.innerHTML = cast.map((p) => `<div class="fx-hero">${root.CricketAvatar.cartoon(p, { mood: "cheer", whites })}</div>`).join("");
   }
   function celebrate(c) {
     const { d, plan, info } = c, m = info.moments, has = (x) => m.includes(x), s = d.speed === 4 ? 0.5 : d.speed === 2 ? 0.75 : 1, long = Math.max(0.7, s);
-    const batKit = kit(d.battingUs !== false), bowlKit = kit(d.battingUs === false);
     const b = d.batter || {}, chase = has("lastover") ? `Last over: ${info.need} to win` : has("lastball") ? `Last ball: ${info.need} to win` : "";
-    const svg = { bowled: STUMPS, "run out": STUMPS, caught: HANDS, lbw: FINGER, out: FINGER }[plan.how];
+    const batter = [playerOf(b.name)], bowler = [playerOf((d.bowler || {}).name)], fielder = [playerOf(d.fielder) || bowler[0]];
     const from = d.runs === 6 ? "Reached with a six!" : d.runs === 4 ? "Reached with a four!" : `${b.balls} balls`;
     if (has("wicket")) {
       const how = { caught: d.fielder ? `Caught ${surname(d.fielder)}` : "Caught", bowled: "Bowled", lbw: "LBW", "run out": "Run out", out: "Gone" }[plan.how];
-      if (has("five")) burst("five", "Five wickets!", surname(d.bowler.name), hero("five", ...bowlKit), 2900 * long); else burst("wicket", "Out!", chase || `${how} · ${surname(b.name)} ${b.runs}`, svg, 1900 * s);
+      if (has("five")) burst("five", "Five wickets!", surname(d.bowler.name), bowler, 2900 * long);
+      else burst("wicket", "Out!", chase || `${how} · ${surname(b.name)} ${b.runs || 0}`, plan.how === "caught" || plan.how === "run out" ? fielder : bowler, 1900 * s);
       if (plan.how === "caught") sound.play("catch");
       sound.play("wicket"); sound.buzz([60, 40, 120]); excite = 0.9; shake = d.speed === 4 || reduced() ? 0 : 0.6; confetti(W / 2, H * 0.4, has("five") ? 60 : 14, 190);
-    } else if (has("hundred")) { burst("hundred", b.runs >= 200 ? `${Math.floor(b.runs / 100) * 100} up!` : "Hundred!", `${surname(b.name)} · ${from}`, hero("hundred", ...batKit), 3200 * long); sound.play("six"); sound.buzz([80, 50, 80, 50, 160]); excite = 1.3; confetti(W / 2, H * 0.45, 110, 300); }
-    else if (has("fifty")) { burst("fifty", "Fifty!", `${surname(b.name)} · ${from}`, hero("fifty", ...batKit), 2600 * long); sound.play(has("six") ? "six" : "four"); sound.buzz([50, 40, 80]); excite = 0.9; confetti(W / 2, H * 0.45, 45, 230); }
+    } else if (has("hundred")) { burst("hundred", b.runs >= 200 ? `${Math.floor(b.runs / 100) * 100} up!` : "Hundred!", `${surname(b.name)} · ${from}`, batter, 3200 * long); sound.play("six"); sound.buzz([80, 50, 80, 50, 160]); excite = 1.3; confetti(W / 2, H * 0.45, 110, 300); }
+    else if (has("fifty")) { burst("fifty", "Fifty!", `${surname(b.name)} · ${from}`, batter, 2600 * long); sound.play(has("six") ? "six" : "four"); sound.buzz([50, 40, 80]); excite = 0.9; confetti(W / 2, H * 0.45, 45, 230); }
     else if (has("six")) {
       const at = ballAt(plan, plan.split[1] + plan.revealQ * (1 - plan.split[1]));
-      burst("six", "SIX!", plan.noBall ? "Off a no-ball!" : chase, null, 1800 * s); sound.play("six"); sound.buzz([40, 30, 40, 30, 120]); excite = 1.25; shake = d.speed === 4 || reduced() ? 0 : 0.9;
+      burst("six", "Six!", plan.noBall ? "Off a no-ball!" : chase, batter, 1800 * s); sound.play("six"); sound.buzz([40, 30, 40, 30, 120]); excite = 1.25; shake = d.speed === 4 || reduced() ? 0 : 0.9;
       confetti(clamp(X(at), 20, W - 20), clamp(Y(at), 20, H - 20), d.speed === 4 ? 30 : 75, 260);
-    } else if (has("four")) { burst("four", "FOUR", chase || (plan.noBall ? "Off a no-ball!" : ""), null, 1150 * s); sound.play("four"); sound.buzz(45); excite = 0.6; }
-    else if (has("freehit")) burst("freehit", "Free hit!", "No-ball. Swing hard.", null, 1400 * s);
+    } else if (has("four")) { burst("four", "Four!", chase || (plan.noBall ? "Off a no-ball!" : ""), batter, 1250 * s); sound.play("four"); sound.buzz(45); excite = 0.6; }
+    else if (has("freehit")) burst("freehit", "Free hit!", "", null, 1400 * s);
     else if (chase) { burst("lastover", has("lastball") ? "Last ball" : "Last over", `${info.need} to win`, null, 1700 * s); excite = 0.7; }
   }
   function reveal(c) {
@@ -684,6 +714,7 @@
     if (c.plan.wheel) { (wheels[c.key] ||= []).push(c.plan.wheel); showLegend(); }
     celebrate(c);
     say(c.text, c.info.moments.length > 0);
+    release("shown");
   }
   function say(text, loud) {
     ui.talk.textContent = text; ui.talk.classList.toggle("loud", !!loud);
@@ -696,6 +727,16 @@
     ui.legend.textContent = wheelKey ? `${surname(wheelKey.slice(2))}: ${plural(list.length, "scoring shot")}, ${plural(count(4), "four")}, ${count(6)} ${count(6) === 1 ? "six" : "sixes"}` : "No shots yet";
   }
 
+  function release(stage) { waiting[stage].splice(0).forEach((fn) => fn()); }
+  // Runs fn once the ball has landed ("shown") or the result is up ("done"), so the page never gives it away early.
+  // Returns true if it has to wait.
+  function after(stage, fn) {
+    const wait = stage === "done" ? !!pendingResult : !!current && !current.shown;
+    if (wait) waiting[stage] = [fn]; else fn();
+    return wait;
+  }
+  function flushResult() { const r = pendingResult; pendingResult = null; if (r) showResult(r); release("done"); }
+
   /* ---------- Events ---------- */
   // A new ball, a hidden tab or a result ends the current ball at once. There is only ever one ball: no queue.
   function finish() {
@@ -706,20 +747,21 @@
   function onBall(d) {
     if (!d || !mount()) return;
     const now = clock(), gap = now - lastAt;
-    finish();
+    finish(); if (pendingResult) flushResult();
+    if (d.format !== scene) { scene = d.format; if (W) paintGround(); }
     const info = track(d);
     if (info.fresh) { wheels = {}; talk = createCommentator(rnd); }
     const key = `${d.innings}:${(d.batter || {}).name || ""}`, plan = planBall(d, rnd);
     seen = true; lastBall = d; lastAt = now; wheelKey = key; visibility();
     if (d.live === false) {
       if (plan.wheel) (wheels[key] ||= []).push(plan.wheel);
-      current = null; ui.burst.replaceChildren(); ui.tag.hidden = true; showLegend();
+      current = null; clearBurst(); ui.tag.hidden = true; showLegend();
       const text = `${d.battingTeam} are ${d.score} for ${d.wickets} after ${d.over}.${d.ball} overs.`;
       if (ui.talk.textContent !== text) say(text);
       if (!raf) raf = root.requestAnimationFrame(frame);
       return;
     }
-    if (ui.burst.firstChild && ui.burst.firstChild.classList.contains("stay")) ui.burst.replaceChildren();
+    if (ui.burst.firstChild && ui.burst.firstChild.classList.contains("stay")) clearBurst();
     const dur = durationFor(d.speed, gap), slow = gap > 2000 / (d.speed || 1);
     current = { d, plan, info, key, dur, t0: now, text: talk.line(d, plan, info), shown: false, done: false, struck: false, smashed: false, zoom: d.speed === 4 || reduced() ? 1 : slow ? 1.9 : d.speed === 2 ? 1.3 : 1.6 };
     // The short version skips the run-up.
@@ -727,12 +769,18 @@
     ui.tag.hidden = !d.freeHit || d.type === "Nb"; showLegend();
     if (reduced() || doc.hidden) { finish(); draw(now); } else wake();
   }
+  function clearBurst() { root.clearTimeout(burst.timer); burst.rank = 0; ui.burst.replaceChildren(); popUp([]); }
   function onResult(r) {
     if (!r || !mount()) return;
+    pendingResult = r;
+    if (current && !current.done && !reduced() && !doc.hidden) wake(); else flushResult();
+  }
+  function showResult(r) {
     finish(); seen = true; visibility(); ui.tag.hidden = true;
     if (wheelOpen) ui.wheel.click();
     const draws = /^(draw|tie)/i.test(r.winner || ""), close = closeness(r, lastBall);
-    burst(r.champion ? "champion" : r.won ? "won" : "result", r.champion ? "Champions!" : draws ? (/^tie/i.test(r.winner) ? "It's a tie!" : "Match drawn") : `${r.winner} win!`, close === "thriller" ? `What a finish! ${r.text}` : r.text, r.champion ? team(r.won !== false, CUP) : draws ? null : team(!!r.won), 2600, true);
+    const squad = draws || !options.squad ? [] : (options.squad(r.winner) || []).slice(0, 3);
+    burst(r.champion ? "champion" : r.won ? "won" : "result", r.champion ? "Champions!" : draws ? (/^tie/i.test(r.winner) ? "It's a tie!" : "Match drawn") : `${r.winner} win!`, close === "thriller" ? "What a finish!" : "", squad, 2600, true);
     say(resultLine(r, lastBall, rnd), true);
     if (r.won || r.champion) {
       excite = 2.2; confetti(W * 0.2, H * 0.5, 80, 330); confetti(W * 0.8, H * 0.5, 80, 330); sound.play("win"); sound.buzz([80, 60, 80, 60, 240]);
@@ -747,7 +795,7 @@
     const show = active || (seen && !sawActive);
     if (host.hidden === !show) return;
     host.hidden = !show;
-    if (show) { size(); draw(clock()); } else { finish(); ui.burst.replaceChildren(); }
+    if (show) { size(); draw(clock()); } else { finish(); flushResult(); clearBurst(); current = null; lastBall = null; idleField = null; wheels = {}; wheelKey = null; ui.talk.textContent = OPENING; }
   }
   function start() {
     if (!mount()) return;
@@ -757,7 +805,7 @@
   root.addEventListener("cricket:ball", (e) => onBall(e.detail));
   root.addEventListener("cricket:result", (e) => onResult(e.detail));
   root.addEventListener("pointerdown", () => sound.wake(), { passive: true });
-  doc.addEventListener("visibilitychange", () => { if (doc.hidden) finish(); else if (ui) { wake(); } });
-  root.MatchFX = { ...api, setReduced(v) { reducedOverride = v; }, state: () => ({ active: !!current && !current.done, revealed: !!current && current.shown, particles: particles.length, running: !!raf, dur: current && current.dur }) };
+  doc.addEventListener("visibilitychange", () => { if (doc.hidden) { finish(); if (pendingResult) flushResult(); } else if (ui) { wake(); } });
+  root.MatchFX = { ...api, after, pending: () => !!pendingResult, setup(o) { options = o || {}; if (o && o.format && o.format !== scene) { scene = o.format; if (W) { paintGround(); draw(clock()); } } }, setReduced(v) { reducedOverride = v; }, state: () => ({ active: !!current && !current.done, revealed: !!current && current.shown, particles: particles.length, running: !!raf, dur: current && current.dur }) };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : null);

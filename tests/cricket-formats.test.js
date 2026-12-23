@@ -321,7 +321,7 @@ test("international routes use SA20 presentation assets and shared verified port
   assert.match(portraits, /"Kagiso Rabada"/);
   assert.match(source, /data-dashboard-tab/);
   assert.match(source, /class="phase2-modes"/);
-  assert.match(source, /data-ball>Next ball/);
+  assert.match(source, /data-ball>Play ball/);
   assert.match(source, /data-moment/);
   assert.match(source, /data-quick/);
   assert.match(source, /data-slot-confirm/);

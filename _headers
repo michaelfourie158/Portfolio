@@ -9,3 +9,15 @@
 
 /cricket/sa20/index.html
   Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/t20/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/odi/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/cricket/tests/
+  Cache-Control: no-cache, no-store, must-revalidate
