@@ -35,7 +35,7 @@ function browser(path, seed = 0.5, saved = null) {
     };
     handlers.click({ target });
   }
-  function draft() {
+  function draft(openLive = true) {
     while (JSON.parse(store.get("cricket-" + (path.includes("/odi/")?"odi":path.includes("/tests/")?"tests":"t20") + "-save-v1")).picks.length < 11) {
       const key="cricket-"+(path.includes("/odi/")?"odi":path.includes("/tests/")?"tests":"t20")+"-save-v1", state=JSON.parse(store.get(key));
       const needKeeper=!state.picks.some(p=>p.role==="WK"), bowl=state.picks.filter(p=>["BWL","AR"].includes(p.role)).length;
@@ -44,6 +44,7 @@ function browser(path, seed = 0.5, saved = null) {
       click("[data-pick]",{pick:String(pick.id)});
     }
     click("[data-start]");
+    if(openLive) click("[data-live]");
   }
   return { app, click, store, draft };
 }
@@ -306,4 +307,51 @@ test("simulate over stops at the limited-overs innings boundary", () => {
   assert.equal(state.innings, 1);
   assert.equal(state.balls, 0);
   assert.equal(state.score[1], 0);
+});
+
+test("international routes use SA20 presentation assets and shared verified portraits", () => {
+  for (const route of ["t20", "odi", "tests"]) {
+    const html = fs.readFileSync(`cricket/${route}/index.html`, "utf8");
+    assert.match(html, /\/cricket\/sa20\/game\.css/);
+    assert.match(html, /\/cricket\/portraits\.js/);
+  }
+  const portraits = fs.readFileSync("cricket/portraits.js", "utf8");
+  assert.match(portraits, /"Jos Buttler"/);
+  assert.match(portraits, /"Kagiso Rabada"/);
+  assert.match(source, /data-dashboard-tab/);
+  assert.match(source, /class="phase2-modes"/);
+  assert.match(source, /data-ball>Next ball/);
+  assert.match(source, /data-moment/);
+  assert.match(source, /data-quick/);
+  assert.match(source, /data-slot-confirm/);
+  assert.match(source, /pick-profile/);
+});
+
+test("a drafted XI reaches the season fixture and each match mode has a distinct action", () => {
+  const game=browser("/cricket/t20/");
+  game.click("[data-team]",{team:"South Africa"});
+  game.draft(false);
+  assert.match(game.app.innerHTML,/Live Match/);
+  assert.match(game.app.innerHTML,/Key Moments/);
+  assert.match(game.app.innerHTML,/Instant Result/);
+  game.click("[data-moments]");
+  assert.ok(JSON.parse(game.store.get("cricket-t20-save-v1")).balls>0);
+  game.click("[data-instant]");
+  assert.equal(JSON.parse(game.store.get("cricket-t20-save-v1")).done,true);
+  assert.match(game.app.innerHTML,/completed-result/);
+});
+
+test("Key Moments uses at most four resumable stops in limited and Test matches", () => {
+  for(const route of ["t20","tests"]){
+    const game=browser(`/cricket/${route}/`,.4);
+    game.click("[data-team]",{team:"India"});game.draft(false);game.click("[data-moments]");
+    let state=JSON.parse(game.store.get(`cricket-${route}-save-v1`));
+    assert.equal(state.momentStopCount,1);
+    const resumed=browser(`/cricket/${route}/`,.6,Object.fromEntries(game.store));
+    let stops=1;
+    while(!JSON.parse(resumed.store.get(`cricket-${route}-save-v1`)).done&&stops<4){resumed.click("[data-moment]");stops++;}
+    state=JSON.parse(resumed.store.get(`cricket-${route}-save-v1`));
+    assert.equal(state.done,true,`${route} should reach a completed result by the fourth key moment`);
+    assert.ok(stops<=4);
+  }
 });
