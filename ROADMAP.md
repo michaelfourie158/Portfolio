@@ -72,6 +72,12 @@ SA20's draft and season screens in the new look. See "SA20 draft and season scre
 - [x] 404 page and redirects checked on the live site (they only work on Cloudflare)
 - [ ] Speed and accessibility check on a real phone
 
+## Analytics (asked for by Michael, not started)
+- [ ] Decide the setup: our own events in Cloudflare, or a ready-made tool
+- [ ] Record what players do in all four games
+- [ ] Private dashboard for Michael
+- [ ] Privacy note on the site
+
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
 - [ ] Optional sign-up that saves progress and trophies across devices
@@ -112,6 +118,14 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 ### Reasons to come back
 - Daily for every format: the same teams and seed for everyone each day. SA20's server replays the season to check a score. T20, ODI and Tests would need the same before they get a leaderboard.
 - Result cards: an image to share after a match or trophy.
+
+### Analytics
+- Michael wants very detailed analytics, to see what users do.
+- Questions it should answer: which games get played, where people stop (country, draft, season, match, result), which players and tactics they pick, how long matches last, live match or instant result, Skip ahead and speed, sound, Cartoon or Photos, whether people come back, phone or desktop, and errors.
+- `play.js` already sends `cricket:ball` and `cricket:result`, a good place to start. SA20 needs its own hooks, without touching its engine.
+- Suggested, not agreed: a small `functions/` endpoint storing events in a Cloudflare database, with a private dashboard. Send events in small batches, and never let a failed request affect a game.
+- Collect no names, IP addresses or typed text. Michael's site is South African, so check POPIA (and GDPR for European visitors) before adding any ID that recognises returning players.
+- Worth doing early, so the results can guide the later steps.
 
 ### Accounts and career mode
 - Saves are in the browser only: `cricket-<t20|odi|tests>-save-v1`, `cricket-trophies` and SA20's own keys. Accounts should import them.
