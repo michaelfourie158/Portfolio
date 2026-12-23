@@ -48,5 +48,13 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [ ] A Daily for every format
 - [ ] Result cards to share
 
+## 6. Accounts and career mode (later, ideas only)
+Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
+- [ ] Optional sign-up that saves progress and trophies across devices
+- [ ] Move saves already on the device into a new account
+- [ ] Privacy page, and a way to delete your account
+- [ ] Career mode: several seasons with one team or player
+- [ ] Decide what a career is: running a team, or being one player
+
 ## Waiting on Michael
 - [ ] Connect the SA20 leaderboard: add a D1 binding named `SA20_DB` in the Cloudflare Pages settings, then redeploy
