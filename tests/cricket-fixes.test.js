@@ -2,15 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+require("../cricket/players.js");
+require("../cricket/engine.js");
 
-const source = fs.readFileSync("cricket/play.js", "utf8");
+const source = ["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n");
 const script = new vm.Script(source);
 const TEAMS = ["South Africa", "India", "Australia", "England", "New Zealand", "Pakistan", "Sri Lanka", "West Indies"];
 const KINDS = ["t20", "odi", "tests"];
-// The draft pool is private to the IIFE, so read the literal out of the source. ids are indexes.
-const POOL = vm
-  .runInNewContext(source.match(/const entries = (\[[\s\S]*?\n  \]);/)[1])
-  .map(([n, role, country, rating], id) => ({ id, n, role, country, rating }));
+const POOL = CricketPlayers.build("t20");
 const bowls = (p) => p.role === "BWL" || p.role === "AR";
 
 // mulberry32: a small seeded PRNG so every run is identical.
@@ -116,18 +115,22 @@ test("opposition XI stays valid after the user drafts that nation's stars", () =
   }
 });
 
-test("offers vary between drafts, are five unique players and include a needed keeper", () => {
+test("offers vary between drafts, are five unique players and always end in a legal XI", () => {
   const firstHands = [];
   for (let seed = 1; seed <= 40; seed++) {
     const game = newDraft("t20", seed, TEAMS[seed % 8]);
     firstHands.push(game.state().offers.map((p) => p.n));
     game.draft(prng(seed * 31), ({ offers, picks }) => {
       const label = `seed ${seed}, pick ${picks.length + 1}`;
-      assert.equal(offers.length, 5, label);
-      assert.equal(new Set(offers.map((p) => p.id)).size, 5, label);
+      // Only the last picks may run short, when the side still needs one exact role.
+      assert.ok(offers.length === 5 || (picks.length >= 9 && offers.length > 0), `${label}: ${offers.length} offers`);
+      assert.equal(new Set(offers.map((p) => p.id)).size, offers.length, label);
       assert.ok(!offers.some((p) => picks.some((x) => x.id === p.id)), `${label}: offered a drafted player`);
-      if (!picks.some((p) => p.role === "WK")) assert.ok(offers.some((p) => p.role === "WK"), `${label}: no keeper`);
     });
+    const { picks, team } = game.state();
+    assert.ok(picks.some((p) => p.role === "WK"), `seed ${seed}: no keeper`);
+    assert.ok(picks.filter(bowls).length >= 5, `seed ${seed}: too few bowlers`);
+    assert.ok(picks.filter((p) => p.country !== team).length <= 4, `seed ${seed}: too many guests`);
   }
   for (const star of ["MS Dhoni", "Jasprit Bumrah"])
     assert.ok(firstHands.some((hand) => !hand.includes(star)), `every first hand had ${star}`);
@@ -156,13 +159,9 @@ test("a captain is set automatically at 11 picks", () => {
 });
 
 test("a wide's log line names the bowling side", () => {
-  // Find a match seed whose third roll (the extra roll) is a wide.
+  // Find a match seed whose first roll is a wide in every format.
   let seed = 1;
-  for (; ; seed++) {
-    let n = seed;
-    for (let i = 0; i < 3; i++) n = (n * 9301 + 49297) % 233280;
-    if (n / 233280 < 0.02) break;
-  }
+  while (CricketEngine.next(seed).value >= CricketEngine.FORMATS.tests.wide) seed++;
   for (const kind of KINDS) {
     for (const [batting, bowling] of [["South Africa", "India"], ["India", "South Africa"]]) {
       const game = browser(kind, 1, {
@@ -215,4 +214,21 @@ test("result headline does not contain Group points", () => {
       }
     }
   }
+});
+
+test("losing a semi-final ends the tournament instead of offering it again", () => {
+  let losses = 0;
+  const game = newDraft("t20", 2, "India");
+  game.draft();
+  game.click("[data-start]");
+  for (let seed = 1; seed <= 12; seed++) {
+    const saved = { ...game.state(), stage: "Semi-final", groupPlayed: 3, qualified: true, seed: seed * 7919 };
+    const semi = browser("t20", 2, saved);
+    semi.click("[data-quick]");
+    if (semi.state().round === 1) continue;
+    losses++;
+    assert.doesNotMatch(semi.app.innerHTML, /data-semi-next/);
+    assert.match(semi.app.innerHTML, /data-restart|data-reset/);
+  }
+  assert.ok(losses > 0, "at least one seed should lose the semi-final");
 });

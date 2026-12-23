@@ -1,0 +1,12 @@
+# Portfolio repo
+
+Static site: plain HTML, CSS and JavaScript, no build step. Pushing `main` updates michaelfourie.co.za, so only push `main` when Michael has agreed to publish.
+
+## Cricket games (`cricket/`)
+- `ROADMAP.md` is the plan. Read it first, and tick items off as you finish them.
+- Michael follows progress on a private page: https://claude.ai/artifact/4TomopCbuYFhPqtJjhZtGZ. Each time you start or finish a piece of work, update its data arrays (`NOW`, `STEPS`, `LOG`) with the claude-artifacts tools: read it, then `edit_version`. If you can't reach it, tell him and update `ROADMAP.md` only.
+- Several sessions may work at once. Use your own branch per step and read the latest page or file before changing it.
+- SA20 XI (`cricket/sa20/`) keeps its own match engine. The leaderboard server replays Daily seasons, so its results must not change. `cricket/sa20/phase1-core.js` and `functions/_shared/sa20-phase1-core.js` must stay identical.
+- T20, ODI and Tests share `players.js` (ratings), `engine.js` (ball rules) and `play.js` (screens). `play.js` announces `cricket:ball` and `cricket:result` events for animations.
+- When a file changes, bump its `?v=` everywhere it is loaded. SA20 files also need the version changed in `sa20/sw.js`, or the offline game breaks.
+- Tests: `node --test tests/<file>`, one file at a time (they can run in parallel).

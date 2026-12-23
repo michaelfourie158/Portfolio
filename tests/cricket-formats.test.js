@@ -2,8 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+require("../cricket/engine.js");
 
-const source = fs.readFileSync("cricket/play.js", "utf8");
+const source = ["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n");
 function browser(path, seed = 0.5, saved = null) {
   const handlers = {};
   const store = new Map(saved ? Object.entries(saved) : []);
@@ -53,7 +54,7 @@ test("format starts one innings per side and keeps an intermediate final round",
   const game = browser("/cricket/t20/");
   assert.match(game.app.innerHTML, /Choose your national side/);
   game.click("[data-team]", { team: "South Africa" });
-  assert.match(game.app.innerHTML, /Choose one of five offers/);
+  assert.match(game.app.innerHTML, /Choose one · 1 of 11/);
   game.draft();
   assert.match(game.app.innerHTML, /Group fixture 1 of 3/);
   const state = JSON.parse(game.store.get("cricket-t20-save-v1"));
@@ -65,7 +66,7 @@ test("ODI shows 50 overs and clear 10/40 over phases", () => {
   const game = browser("/cricket/odi/");
   assert.match(game.app.innerHTML, /Choose your national side/);
   game.click("[data-team]", { team: "India" });
-  assert.match(game.app.innerHTML, /Choose one of five offers/);
+  assert.match(game.app.innerHTML, /Choose one · 1 of 11/);
   game.draft();
   let state = JSON.parse(game.store.get("cricket-odi-save-v1"));
   state.innings = 0;
@@ -144,7 +145,7 @@ test("a Test finishing on the last ball of day five is a draw", () => {
 
 test("a wide adds a run without using a legal ball and appears in the live over", () => {
   let seed=1;
-  while(true){let n=seed;for(let i=0;i<3;i++)n=(n*9301+49297)%233280;if(n/233280<.025)break;seed++;}
+  while(CricketEngine.next(seed).value>=CricketEngine.FORMATS.tests.wide)seed++;
   const saved={"cricket-tests-save-v1":JSON.stringify({team:"South Africa",opp:"India",stage:"Test 1 of 3",round:0,innings:0,firstBatTeam:"South Africa",score:[0,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],extras:[0,0,0,0],balls:5,inningsBalls:[5,0,0,0],totalBalls:5,day:1,seed,logs:[],result:"",tactic:"balanced",picks:[],oppXI:[],batting:[[],[],[],[]],bowling:[[],[],[],[]],battingPair:[[0,1],[0,1],[0,1],[0,1]],overEvents:[[],[],[],[]],overEventNo:[0,-1,-1,-1]})};
   const game=browser("/cricket/tests/",.5,saved);game.click("[data-ball]");
   const state=JSON.parse(game.store.get("cricket-tests-save-v1"));

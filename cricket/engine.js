@@ -1,0 +1,144 @@
+/*
+ * Ball-by-ball rules for the T20, ODI and Test games. No page or storage access.
+ * The model follows SA20 XI (batting, bowling, power, economy, phase, pitch and
+ * plans), with its own numbers per format. SA20 keeps its own copy on purpose:
+ * the leaderboard server replays Daily seasons and must match it exactly.
+ */
+(function (root) {
+  'use strict';
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+  // risk = wicket chance per ball; other rows = chance of that many runs, by phase.
+  const FORMATS = {
+    t20: { overs: 20, quota: 24, wide: 0.03, noBall: 0.005, skill: 1.1, settle: 14,
+      risk: [0.041, 0.041, 0.07], six: [0.042, 0.042, 0.085], four: [0.135, 0.092, 0.125], two: [0.055, 0.08, 0.1], single: [0.33, 0.43, 0.37] },
+    odi: { overs: 50, quota: 60, wide: 0.022, noBall: 0.003, skill: 1.3, settle: 24,
+      risk: [0.023, 0.021, 0.05], six: [0.011, 0.013, 0.05], four: [0.1, 0.066, 0.11], two: [0.04, 0.055, 0.09], single: [0.27, 0.41, 0.41] },
+    tests: { overs: 0, quota: Infinity, wide: 0.004, noBall: 0.006, skill: 1.7, settle: 40,
+      risk: [0.0155, 0.0155, 0.0155], six: [0.004, 0.004, 0.004], four: [0.066, 0.066, 0.066], two: [0.04, 0.04, 0.04], single: [0.22, 0.22, 0.22] },
+  };
+  // Each plan is [boundary multiplier, single multiplier, wicket multiplier].
+  // tests/cricket-balance.test.js checks that no plan wins in every situation.
+  const PLANS = {
+    t20: {
+      bat: { balanced: [1, 1, 1], attack: [1.55, 0.95, 1.55], defend: [0.6, 1.04, 0.6] },
+      bowl: { balanced: [1, 1, 1], pressure: [1.2, 0.95, 1.36], contain: [0.86, 1, 0.74] },
+    },
+    odi: {
+      bat: { balanced: [1, 1, 1], attack: [1.65, 1, 1.5], defend: [0.62, 1.04, 0.64] },
+      bowl: { balanced: [1, 1, 1], pressure: [1.32, 1, 1.32], contain: [0.78, 0.97, 0.76] },
+    },
+    tests: {
+      bat: { balanced: [1, 1, 1], attack: [1.6, 1.1, 1.45], defend: [0.5, 0.85, 0.7] },
+      bowl: { balanced: [1, 1, 1], pressure: [1.4, 1.1, 1.27], contain: [0.68, 0.8, 0.8] },
+    },
+  };
+  const PITCHES = [
+    { key: 'flat', label: 'Flat pitch', note: 'Good for batting.', edge: 0.06, pace: 0, spin: 0, bat: true },
+    { key: 'even', label: 'Even pitch', note: 'Something for everyone.', edge: 0, pace: 0, spin: 0, bat: true },
+    { key: 'green', label: 'Green pitch', note: 'Helps fast bowlers.', edge: -0.01, pace: 0.07, spin: -0.04, bat: false },
+    { key: 'dry', label: 'Dry pitch', note: 'Helps spinners.', edge: -0.01, pace: -0.03, spin: 0.08, bat: true },
+  ];
+  const isSpin = (p) => /spin/i.test(p?.style || '');
+  const canBowl = (p) => p?.role === 'BWL' || p?.role === 'AR';
+  const phaseOf = (format, over) => format === 't20' ? (over < 6 ? 0 : over < 16 ? 1 : 2) : format === 'odi' ? (over < 10 ? 0 : over < 40 ? 1 : 2) : 1;
+
+  // One step of a small seeded generator: returns the next state and a value in [0, 1).
+  function next(seed) {
+    const state = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return { state, value: ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
+  }
+
+  function odds(format, { batter, bowler, phase, batPlan, bowlPlan, faced = 0, pitch, target = false }) {
+    const f = FORMATS[format], bp = PLANS[format].bat[batPlan] || PLANS[format].bat.balanced, wp = PLANS[format].bowl[bowlPlan] || PLANS[format].bowl.balanced;
+    const bat = batter?.bat ?? 60, bwl = bowler?.bwl ?? 60, power = batter?.power ?? 60;
+    const phases = format === 'tests' ? 0 : (batter?.phase?.[phase]?.[0] || 0) - (bowler?.phase?.[phase]?.[1] || 0);
+    const surface = pitch ? pitch.edge - (isSpin(bowler) ? pitch.spin : pitch.pace) : 0;
+    const settled = faced < 6 ? -0.05 : faced >= f.settle ? 0.05 : 0;
+    const edge = clamp((bat - 82) * 0.007 - (bwl - 82) * 0.007 + phases + surface + settled - (target ? 0.01 : 0), -0.6, 0.4);
+    const hitting = (power - 78) * (format === 'tests' ? 0.006 : 0.014);
+    let six = f.six[phase] * Math.exp(1.8 * edge + hitting * 1.3) * bp[0] * wp[0];
+    let four = f.four[phase] * Math.exp(1.1 * edge + hitting * 0.35) * bp[0] * wp[0];
+    let two = f.two[phase], single = f.single[phase] * Math.exp(0.35 * edge) * bp[1] * wp[1], three = 0.006;
+    const scale = Math.min(1, 0.95 / (six + four + two + single + three));
+    six *= scale; four *= scale; two *= scale; single *= scale; three *= scale;
+    return { risk: clamp(f.risk[phase] * Math.exp(-f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
+  }
+
+  // Plays one delivery. `rnd` returns numbers in [0, 1).
+  function deliver(format, situation, rnd) {
+    const f = FORMATS[format], extra = rnd();
+    if (extra < f.wide) return { type: 'Wd', runs: 1 };
+    if (extra < f.wide + f.noBall) return { type: 'Nb', runs: 1 };
+    const o = odds(format, situation);
+    if (rnd() < o.risk * (situation.freeHit ? 0.08 : 1)) {
+      const pick = rnd(), how = situation.freeHit ? 'run out' : pick < 0.58 ? 'caught' : pick < 0.79 ? 'bowled' : pick < 0.94 ? 'lbw' : 'run out';
+      const others = (situation.fielders || []).filter((p) => p.id !== situation.bowler?.id);
+      return { type: 'W', runs: 0, how, fielder: how === 'caught' && others.length ? others[Math.floor(rnd() * others.length)] : null };
+    }
+    const v = rnd();
+    let mark = o.six; if (v < mark) return { type: 'run', runs: 6 };
+    mark += o.four; if (v < mark) return { type: 'run', runs: 4 };
+    mark += o.three; if (v < mark) return { type: 'run', runs: 3 };
+    mark += o.two; if (v < mark) return { type: 'run', runs: 2 };
+    mark += o.single; return { type: 'run', runs: v < mark ? 1 : 0 };
+  }
+
+  // Can the remaining overs still be bowled legally if `selected` bowls this one?
+  function canFinish(used, selected, oversLeft, quota) {
+    const left = used.map((b, i) => Math.floor((quota - b - (i === selected ? 6 : 0)) / 6));
+    let previous = selected;
+    for (let over = 0; over < oversLeft; over++) {
+      let best = -1;
+      for (let i = 0; i < left.length; i++) if (i !== previous && left[i] > 0 && (best < 0 || left[i] > left[best])) best = i;
+      if (best < 0) return false;
+      left[best]--; previous = best;
+    }
+    return true;
+  }
+  // bowlers: players; ballsOf(id): balls bowled so far this innings.
+  function legalBowlers(format, bowlers, ballsOf, lastId, over) {
+    const f = FORMATS[format], used = bowlers.map((p) => ballsOf(p.id));
+    const free = bowlers.filter((p, i) => p.id !== lastId && used[i] < f.quota);
+    if (f.quota === Infinity) return free.length ? free : bowlers;
+    const legal = free.filter((p) => canFinish(used, bowlers.indexOf(p), f.overs - over - 1, f.quota));
+    return legal.length ? legal : free.length ? free : bowlers;
+  }
+  function chooseBowler(format, legal, ballsOf, over, pitch, rnd) {
+    const phase = phaseOf(format, over);
+    let best = null, top = -Infinity;
+    for (const p of legal) {
+      const spin = isSpin(p), opening = format === 'tests' && over < 12;
+      let value = p.bwl + rnd() * 10 - ballsOf(p.id) * (format === 't20' ? 0.14 : format === 'odi' ? 0.12 : 0.1);
+      value += (p.phase?.[phase]?.[1] || 0) * 90 + (pitch ? (spin ? pitch.spin : pitch.pace) * 90 : 0);
+      if (spin && (phase === 0 || opening)) value -= 12;
+      // Save a death specialist's overs for the end.
+      if (phase === 1 && p.phase?.[2]?.[1] && ballsOf(p.id) >= FORMATS[format].quota / 2) value -= 14;
+      if (value > top) { top = value; best = p; }
+    }
+    return best;
+  }
+
+  // What a sensible captain does with the bat in this situation.
+  function autoBatting(format, { runs, wickets, balls, target, ballsLeftInMatch }) {
+    if (format === 'tests') {
+      if (!target) return 'balanced';
+      const rate = (target - runs) * 6 / Math.max(1, ballsLeftInMatch);
+      return rate > 4.6 || (wickets >= 7 && rate > 2.5) ? 'defend' : 'balanced';
+    }
+    const left = Math.max(1, FORMATS[format].overs * 6 - balls);
+    if (target) {
+      const rate = (target - runs) * 6 / left, par = format === 't20' ? 9.4 : 6.3;
+      return rate > par ? 'attack' : rate < par * 0.55 ? 'defend' : 'balanced';
+    }
+    return left <= (format === 't20' ? 24 : 60) && wickets < 8 ? 'attack' : 'balanced';
+  }
+  function autoBowling(format, { runs, wickets, balls, target }) {
+    if (format === 'tests' || !target) return 'balanced';
+    const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = format === 't20' ? 9.4 : 6.3;
+    return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
+  }
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

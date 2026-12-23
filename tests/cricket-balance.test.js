@@ -3,10 +3,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const script = new vm.Script(fs.readFileSync("cricket/play.js", "utf8"));
+const script = new vm.Script(["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n"));
 
-function play(kind, seed, batting, bowling) {
-  const store = new Map(), handlers = {}, key = `cricket-${kind}-save-v1`;
+// Drafting is the slow part, so each format drafts a few sides once and replays matches with them.
+const SIDES = 10, sides = {};
+function browser(kind, seed, saved) {
+  const handlers = {}, key = `cricket-${kind}-save-v1`, store = new Map(saved ? [[key, saved]] : []);
   const app = { innerHTML: "", addEventListener: (type, fn) => { handlers[type] = fn; } };
   const math = Object.create(Math);
   math.random = () => seed;
@@ -18,17 +20,26 @@ function play(kind, seed, batting, bowling) {
     document: { querySelector: (q) => (q === "#app" ? app : null) },
     localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
   });
-  const state = () => store.get(key);
-  const click = (selector, dataset = {}) => handlers.click({ target: { closest: (q) => (q === selector ? { dataset } : null) } });
+  return { state: () => store.get(key), click: (selector, dataset = {}) => handlers.click({ target: { closest: (q) => (q === selector ? { dataset } : null) } }) };
+}
+function draft(kind, seed) {
+  const { state, click } = browser(kind, seed);
   click("[data-team]", { team: "South Africa" });
   while (state().picks.length < 11) {
     const count = state().picks.length, wanted = count < 6 ? ["BAT", "WK", "AR", "BWL"] : ["BWL", "AR", "WK", "BAT"];
-    for (const p of [...state().offers].sort((a, b) => wanted.indexOf(a.role) - wanted.indexOf(b.role) || b.rating - a.rating)) {
+    for (const p of [...state().offers].sort((a, b) => wanted.indexOf(a.role) - wanted.indexOf(b.role) || b.ov - a.ov)) {
       click("[data-pick]", { pick: String(p.id) });
       if (state().picks.length > count) break;
     }
     assert.ok(state().picks.length > count, "the draft must never get stuck");
   }
+  return JSON.stringify(state());
+}
+function play(kind, n, batting, bowling) {
+  sides[kind] ||= Array.from({ length: SIDES }, (_, i) => draft(kind, (i + 0.5) / SIDES));
+  const saved = JSON.parse(sides[kind][n % SIDES]);
+  saved.seed = n * 7919 + 1;
+  const { state, click } = browser(kind, 0.5, saved);
   click("[data-start]");
   for (let overs = 0; !state().done && overs < 700; overs++) {
     const s = state(), usBatting = (s.innings % 2 === 0) === (s.firstBatTeam === s.team);
@@ -40,7 +51,7 @@ function play(kind, seed, batting, bowling) {
 }
 function winRate(kind, matches, batting, bowling) {
   let wins = 0;
-  for (let i = 0; i < matches; i++) if (play(kind, (i + 0.5) / matches, batting, bowling).history[0].result.startsWith("South Africa win")) wins++;
+  for (let i = 0; i < matches; i++) if (play(kind, i, batting, bowling).history[0].result.startsWith("South Africa win")) wins++;
   return wins / matches;
 }
 for (const [kind, matches] of [["t20", 200], ["odi", 120], ["tests", 40]])
