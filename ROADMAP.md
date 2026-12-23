@@ -31,7 +31,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 ## New look (see DESIGN.md)
 - [x] Look agreed, with mockups of the match, card and home screens
 - [x] Cartoon version of all 160 legends (`cricket/avatars.js`)
-- [x] Match screen in the new look (`match.css`, `match-fx.js`), not published yet
+- [x] Match screen in the new look (`match.css`, `match-fx.js`), published 23 December
 - [x] Draft with flipping player cards (`cricket/draft.css`, draft part of `play.js`)
 - [x] Home screen with Continue and trophies (`cricket/index.html`, `home.css`, `home.js`)
 - [ ] Season, fixtures and stats screens in the new look
