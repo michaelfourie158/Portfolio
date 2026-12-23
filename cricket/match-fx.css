@@ -1,0 +1,91 @@
+/* Match animations. Everything sits inside #matchFx. */
+.fx{--fx-green:#0b3d2e;--fx-gold:#f2c230;--fx-cream:#fffdf6;background:#08271f;color:var(--fx-cream);overflow:hidden}
+.fx[hidden],.fx [hidden]{display:none!important}
+.fx-stage{position:relative;width:100%;aspect-ratio:390/312;overflow:hidden}
+.fx-ground{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fx-btn{position:absolute;bottom:0;z-index:3;min-height:44px;padding:12px 10px 8px;border:0;background:none;color:var(--fx-cream);font:700 12px/1.2 system-ui,sans-serif;cursor:pointer;text-shadow:0 1px 3px #000}
+.fx-btn[aria-pressed=true]{color:var(--fx-gold)}
+.fx-btn:focus-visible{outline:2px solid var(--fx-gold);outline-offset:-4px}
+.fx-wheel{left:0}
+.fx-sound{right:0}
+.fx-tag{position:absolute;top:8px;left:8px;z-index:2;padding:4px 8px;background:var(--fx-gold);color:var(--fx-green);font:800 11px/1.2 system-ui,sans-serif}
+.fx-legend{position:absolute;top:8px;left:50%;z-index:2;transform:translateX(-50%);padding:5px 10px;background:#08271fe6;font:600 12px/1.3 system-ui,sans-serif;white-space:nowrap}
+.fx-talk{box-sizing:border-box;display:flex;align-items:center;margin:0;min-height:80px;padding:8px 14px;border-top:3px solid var(--fx-gold);background:var(--fx-green);color:var(--fx-cream);font:500 15px/1.4 Georgia,"Times New Roman",serif}
+.fx-talk.loud{color:var(--fx-gold);font-weight:700}
+.fx-sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.fx-burst{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none;text-align:center}
+.fx-pop{display:grid;justify-items:center;gap:4px;padding:8px 16px;animation:fx-pop var(--ms) both}
+.fx-pop strong{font:900 clamp(38px,12vw,64px)/1 Georgia,"Times New Roman",serif;color:var(--fx-cream);-webkit-text-stroke:6px var(--fx-green);paint-order:stroke fill;text-wrap:balance}
+.fx-pop span{padding:4px 10px;background:var(--fx-green);color:var(--fx-cream);font:700 14px/1.3 system-ui,sans-serif;text-wrap:balance}
+.fx-six strong{font-size:clamp(84px,29vw,150px);color:var(--fx-gold);-webkit-text-stroke-width:10px;animation:fx-slam calc(var(--ms)*.35) cubic-bezier(.2,1.6,.4,1) both}
+.fx-six::before{content:"";position:absolute;inset:-50%;z-index:-1;background:repeating-conic-gradient(#f2c23066 0 9deg,transparent 9deg 18deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 48%);mask:radial-gradient(circle,#000 10%,transparent 48%);animation:fx-rays var(--ms) linear both}
+.fx-four{animation-name:fx-sweep}
+.fx-four strong{font-size:clamp(50px,16vw,86px);letter-spacing:.06em}
+.fx-wicket strong,.fx-five strong{color:#ffdfd6;-webkit-text-stroke-color:#8c2f22}
+.fx-wicket span{background:#8c2f22}
+.fx-fifty strong,.fx-hundred strong,.fx-five strong,.fx-won strong,.fx-champion strong{color:var(--fx-gold)}
+.fx-hundred strong{font-size:clamp(54px,17vw,92px);animation:fx-slam calc(var(--ms)*.3) cubic-bezier(.2,1.6,.4,1) both}
+.fx-freehit strong,.fx-lastover strong{color:var(--fx-green);-webkit-text-stroke-color:var(--fx-gold)}
+.fx-lastover{animation-name:fx-beat}
+.fx-pop.stay{align-content:center;width:100%;height:100%;box-sizing:border-box;background:#08271fb8;animation:fx-in .5s both}
+.fx-pop.stay strong{font-size:clamp(34px,10vw,58px)}
+
+.fx-svg{display:block;width:clamp(96px,30vw,170px);overflow:visible;filter:drop-shadow(0 2px 5px #0009)}
+.fx-svg rect{fill:var(--fx-gold);stroke:#5b4508;stroke-width:1.5}
+.fx-svg .ball{fill:#fff;stroke:#8c2f22;stroke-width:3}
+.fx-svg g,.fx-svg .ball,.fx-svg path{transform-box:fill-box;transform-origin:50% 100%;animation:var(--ms) cubic-bezier(.15,.7,.4,1) both}
+.fx-svg .s1{animation-name:fx-s1}.fx-svg .s2{animation-name:fx-s2}.fx-svg .s3{animation-name:fx-s3}
+.fx-svg .b1{animation-name:fx-b1}.fx-svg .b2{animation-name:fx-b2}
+.fx-svg:not(.fx-hands) .ball{animation-name:fx-through}
+.fx-hands path,.fx-finger path{fill:#d59b72;stroke:#4d2c18;stroke-width:2.5}
+.fx-hands .ball{animation-name:fx-drop}
+.fx-hands .h1{animation-name:fx-h1}.fx-hands .h2{animation-name:fx-h2}
+.fx-finger path{animation-name:fx-raise}
+.fx-cup path{fill:var(--fx-gold);stroke:#7a5c08;stroke-width:2.5;animation:none}
+.fx-cup .ear{fill:none;stroke:var(--fx-gold);stroke-width:6}
+.fx-champion .fx-emblem{animation:fx-lift 1.2s cubic-bezier(.2,1.5,.4,1) both}
+
+/* Celebrating players */
+.fx-emblem{display:block}
+.fx-hero{display:block;height:clamp(120px,38vw,210px);width:auto;overflow:visible;filter:drop-shadow(0 3px 5px #000a)}
+.fx-hero g{transform-box:view-box}
+.fx-hero .al{transform-origin:60px 76px;animation:fx-armL var(--ms) both}
+.fx-hero .ar{transform-origin:100px 76px;animation:fx-armR var(--ms) both}
+.fx-hero-fifty .ar{animation:none;transform:rotate(130deg)}
+.fx-hero-fifty .bod{transform-origin:80px 160px;animation:fx-turn var(--ms) both}
+.fx-hero-hundred .bod,.fx-hero-five .bod,.fx-hero-win .bod{animation:fx-jump .3s ease-out infinite alternate}
+.fx-hero-win .al,.fx-hero-win .ar{animation-duration:2.6s}
+.fx-team{display:grid;justify-items:center}
+.fx-team>div{display:flex;align-items:end}
+.fx-team .fx-hero{height:clamp(96px,28vw,160px);margin:0 -10px}
+.fx-team .fx-hero:nth-child(2){height:clamp(110px,33vw,185px);z-index:1}
+.fx-team .fx-hero:nth-child(2) .bod{animation-delay:.14s}.fx-team .fx-hero:nth-child(3) .bod{animation-delay:.07s}
+.fx-team .fx-cup{width:clamp(80px,24vw,130px);margin-bottom:-14px}
+.fx-hundred strong{margin-top:-8px}
+@media (min-width:700px){.fx-hero{height:190px}.fx-team .fx-hero{height:140px}.fx-team .fx-hero:nth-child(2){height:165px}.fx-team .fx-cup{width:110px}.fx-hundred strong{font-size:78px}}
+@keyframes fx-armL{0%{transform:rotate(-150deg)}16%{transform:rotate(6deg)}30%{transform:rotate(-16deg)}44%{transform:rotate(6deg)}58%{transform:rotate(-16deg)}72%,100%{transform:rotate(4deg)}}
+@keyframes fx-armR{0%{transform:rotate(150deg)}16%{transform:rotate(-6deg)}30%{transform:rotate(14deg)}44%{transform:rotate(-6deg)}58%{transform:rotate(14deg)}72%,100%{transform:rotate(-4deg)}}
+@keyframes fx-turn{0%,20%{transform:rotate(0)}38%{transform:rotate(-6deg)}66%{transform:rotate(6deg)}100%{transform:rotate(0)}}
+@keyframes fx-jump{to{transform:translateY(-13px)}}
+
+@keyframes fx-pop{0%{opacity:0;transform:scale(.4)}14%{opacity:1;transform:scale(1.12)}22%,72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-34%) scale(.6)}}
+@keyframes fx-slam{0%{transform:scale(3) rotate(-14deg)}100%{transform:scale(1) rotate(-5deg)}}
+@keyframes fx-rays{to{transform:rotate(70deg)}}
+@keyframes fx-sweep{0%{opacity:0;transform:translateX(-90%) skewX(-18deg)}22%,68%{opacity:1;transform:none}100%{opacity:0;transform:translateX(90%) skewX(-18deg)}}
+@keyframes fx-beat{0%{opacity:0;transform:scale(.7)}15%,45%{opacity:1;transform:scale(1.1)}30%,60%,80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@keyframes fx-in{0%{opacity:0}100%{opacity:1}}
+@keyframes fx-s1{0%,8%{transform:none}100%{transform:translate(-52px,-18px) rotate(-120deg)}}
+@keyframes fx-s2{0%,8%{transform:none}100%{transform:translate(4px,-48px) rotate(200deg)}}
+@keyframes fx-s3{0%,8%{transform:none}100%{transform:translate(54px,-10px) rotate(135deg)}}
+@keyframes fx-b1{0%,8%{transform:none}100%{transform:translate(-40px,-72px) rotate(-420deg)}}
+@keyframes fx-b2{0%,8%{transform:none}100%{transform:translate(44px,-78px) rotate(460deg)}}
+@keyframes fx-through{0%{transform:translate(0,52px) scale(1.8)}10%{transform:none}100%{transform:translate(14px,-40px) scale(.5)}}
+@keyframes fx-drop{0%{transform:translateY(-90px)}20%,100%{transform:none}}
+@keyframes fx-h1{0%,14%{transform:translateX(-16px) rotate(-14deg)}26%,100%{transform:translateX(5px)}}
+@keyframes fx-h2{0%,14%{transform:translateX(16px) rotate(14deg)}26%,100%{transform:translateX(-5px)}}
+@keyframes fx-raise{0%{transform:translateY(60px) scaleY(.5)}25%,100%{transform:none}}
+@keyframes fx-lift{0%{transform:translateY(70px) scale(.4)}100%{transform:none}}
+@media (min-width:700px){.fx-pop strong{font-size:56px}.fx-pop.stay strong{font-size:52px}.fx-talk{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.fx *,.fx *::before{animation:none!important}}
+.fx-still *,.fx-still *::before{animation:none!important}

@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Match animation test page</title>
+<link rel="stylesheet" href="/cricket/match-fx.css?v=4"><script defer src="/cricket/match-fx.js?v=4"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffdf6;color:#0b3d2e;font:15px/1.4 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr)}
+.play{position:sticky;top:0;z-index:5;background:#0b3d2e}
+.board{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;color:#fffdf6;font-variant-numeric:tabular-nums}.board b{font-size:20px}
+.controls{padding:14px;display:grid;gap:16px;align-content:start}
+h1{font:700 22px/1.2 Georgia,serif;margin:0}h2{font-size:14px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.controls button,.controls select{min-height:44px;padding:8px 13px;border:1px solid #0b3d2e;border-radius:3px;background:#fff;color:#0b3d2e;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer}
+.controls button.main{background:#0b3d2e;color:#fffdf6}.controls button:hover{border-color:#f2c230;box-shadow:0 0 0 2px #f2c230}
+label{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,620px) minmax(0,1fr);gap:20px;padding:20px}.play{align-self:start;top:20px}}
+</style></head><body class="match-active"><main>
+<section class="play"><div class="board"><b id="score"></b><span id="chase"></span></div><div id="matchFx"></div></section>
+<section class="controls"><h1>Match animation test page</h1>
+<div><h2>Watch</h2><div class="row"><button class="main" data-auto="over">Play a last-over chase</button><button class="main" data-auto="long">Play 5 overs</button><button data-auto="stop">Stop</button></div></div>
+<div class="row"><label>Speed <select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label><label>Format <select id="format"><option value="t20">T20</option><option value="odi">ODI</option><option value="tests">Test</option></select></label><label>Bowler <select id="spin"><option value="">Pace</option><option value="1">Spin</option></select></label><label><input type="checkbox" id="still"> Still version</label></div>
+<div><h2>Runs</h2><div class="row" id="runs"></div></div><div><h2>Wickets</h2><div class="row" id="outs"></div></div><div><h2>Moments</h2><div class="row" id="moments"></div></div><div><h2>End of the match</h2><div class="row" id="ends"></div></div>
+</section></main>
+<script>
+"use strict";
+const $ = (q) => document.querySelector(q), BATTERS = ["AB de Villiers", "Hashim Amla", "Graeme Smith", "Jacques Kallis", "Mark Boucher", "Shaun Pollock", "Lance Klusener", "Dale Steyn", "Morne Morkel", "Imran Tahir", "Makhaya Ntini"];
+const FIELD = ["Virat Kohli", "Ravindra Jadeja", "Rohit Sharma", "Hardik Pandya"];
+let m, timer = 0;
+const fresh = (o = {}) => (m = { score: 87, wickets: 2, balls: 75, target: null, total: 120, at: 0, next: 2, bats: [[0, 24, 17], [1, 31, 26]], ...o });
+fresh();
+const total = () => ({ t20: 120, odi: 300, tests: null })[$("#format").value];
+function board() {
+  $("#score").textContent = `South Africa ${m.score}/${m.wickets}`;
+  $("#chase").textContent = m.target ? `${Math.max(0, m.target - m.score)} to win, ${m.total - m.balls} balls left` : `${Math.floor(m.balls / 6)}.${m.balls % 6} overs`;
+}
+function ball(o) {
+  const e = { type: "run", runs: 0, how: null, fielder: null, ...o }, legal = e.type === "run" || e.type === "W", bat = m.bats[m.at], bowler = $("#spin").value ? { name: "Ravichandran Ashwin", spin: true } : { name: "Jasprit Bumrah", spin: false };
+  if (legal) { m.balls++; bat[2]++; }
+  if (e.type === "run" || e.type === "Nb") bat[1] += e.runs;
+  m.score += e.type === "Wd" ? 1 : e.type === "Nb" ? 1 + e.runs : e.runs;
+  if (e.type === "W") m.wickets++;
+  window.dispatchEvent(new CustomEvent("cricket:ball", { detail: { format: $("#format").value, innings: m.target ? 1 : 0, over: Math.floor(m.balls / 6), ball: m.balls % 6, battingTeam: "South Africa", bowlingTeam: "India", battingUs: true,
+    batter: { name: BATTERS[bat[0]], runs: bat[1], balls: bat[2] }, bowler, type: e.type, runs: e.runs, how: e.how, fielder: e.fielder === "bowler" ? bowler.name : e.fielder, score: m.score, wickets: m.wickets, target: m.target, ballsLeft: m.target && total() ? m.total - m.balls : null, freeHit: !!e.freeHit, speed: +$("#speed").value, live: e.live !== false } }));
+  if (e.type === "W") { m.bats[m.at] = [m.next % 11, 0, 0]; m.next++; }
+  if ((e.runs % 2 === 1) !== (legal && m.balls % 6 === 0)) m.at = 1 - m.at;
+  board();
+}
+const result = (o) => window.dispatchEvent(new CustomEvent("cricket:result", { detail: { format: $("#format").value, winner: "South Africa", won: true, champion: false, ...o } }));
+const stop = () => { clearInterval(timer); timer = 0; };
+// Buttons start a new innings when this one runs out.
+function one(o) { stop(); if (m.wickets >= 9 || m.balls >= m.total - 1 || m.target) fresh(); ball(o); }
+function add(box, items) { for (const [label, fn] of items) { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn; $(box).append(b); } }
+const set = (runs, balls) => { stop(); fresh(); m.bats[0] = [0, runs, balls]; };
+add("#runs", [["Dot", () => one({})], ...[1, 2, 3].map((n) => [String(n), () => one({ runs: n })]), ["Four", () => one({ runs: 4 })], ["Six", () => one({ runs: 6 })], ["Wide", () => one({ type: "Wd", runs: 1 })], ["No-ball", () => one({ type: "Nb" })]]);
+const caught = () => ({ type: "W", how: "caught", fielder: FIELD[Math.floor(Math.random() * 4)] });
+add("#outs", [["Bowled", () => one({ type: "W", how: "bowled" })], ["Caught", () => one(caught())], ["Caught and bowled", () => one({ type: "W", how: "caught", fielder: "bowler" })], ["LBW", () => one({ type: "W", how: "lbw" })], ["Run out", () => one({ type: "W", how: "run out", fielder: "Ravindra Jadeja" })]]);
+add("#moments", [["Fifty", () => { set(49, 34); ball({ runs: 1 }); }], ["Hundred with a six", () => { set(97, 52); ball({ runs: 6 }); }],
+  ["Five wickets", () => { stop(); fresh({ score: 0, wickets: 0, balls: 0 }); for (let i = 0; i < 4; i++) ball({ type: "W", how: "bowled", live: false }); setTimeout(() => ball({ type: "W", how: "bowled" }), 60); }],
+  ["Free hit, then six", () => { one({ type: "Nb" }); setTimeout(() => ball({ runs: 6, freeHit: true }), 2300); }],
+  ["Last over begins", () => { stop(); fresh({ score: 157, balls: 113, target: 168 }); ball({ runs: 1 }); }],
+  ["Early balls (stress)", () => { stop(); fresh(); for (let i = 0; i < 12; i++) setTimeout(() => ball(i % 4 === 3 ? caught() : { runs: [6, 4, 1][i % 4] }), i * 90); }]]);
+add("#ends", [["Win by 4 runs", () => { stop(); result({ text: "South Africa win by 4 runs." }); }], ["Easy win", () => { stop(); result({ text: "South Africa win by 9 wickets." }); }], ["Champions", () => { stop(); result({ text: "South Africa win by 6 wickets.", champion: true }); }], ["Loss", () => { stop(); result({ winner: "India", won: false, text: "India win by 31 runs." }); }], ["Tie", () => { stop(); result({ winner: "Tie", won: false, text: "Match tied." }); }], ["Draw", () => { stop(); result({ winner: "Draw", won: false, text: "Match drawn." }); }]]);
+function auto(next) { stop(); const tick = () => { if (next() === false) stop(); }; tick(); timer = setInterval(tick, 900 / +$("#speed").value); }
+document.addEventListener("click", (e) => {
+  const kind = e.target.dataset && e.target.dataset.auto;
+  if (kind === "stop") stop();
+  if (kind === "over") {
+    $("#format").value = "t20"; fresh({ score: 154, wickets: 5, balls: 113, target: 168 });
+    const script = [{ runs: 1 }, { runs: 4 }, { runs: 1 }, { type: "W", how: "run out", fielder: "Ravindra Jadeja" }, { runs: 2 }, {}, { runs: 6 }]; let i = 0;
+    auto(() => { if (i < script.length) return ball(script[i++]); result({ text: "South Africa win by 4 wickets." }); return false; });
+  }
+  if (kind === "long") {
+    fresh({ balls: 36, score: 41, wickets: 1 }); let i = 0;
+    auto(() => { const r = Math.random(); ball(r < .33 ? {} : r < .62 ? { runs: 1 } : r < .71 ? { runs: 2 } : r < .84 ? { runs: 4 } : r < .92 ? { runs: 6 } : r < .95 ? { type: "Wd", runs: 1 } : m.wickets < 9 ? (r < .97 ? { type: "W", how: "bowled" } : caught()) : {}); return ++i < 30; });
+  }
+});
+$("#still").onchange = (e) => { MatchFX.setReduced(e.target.checked); $("#matchFx").classList.toggle("fx-still", e.target.checked); };
+$("#speed").onchange = stop; $("#format").onchange = () => { stop(); fresh({ total: total() || 540 }); board(); };
+board();
+</script></body></html>
