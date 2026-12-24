@@ -124,8 +124,10 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 ### Player ratings
 - Michael's rule: only real stats, and nobody can be picked in a format they never played. Never set a rating by hand.
 - `cricket/players.js` is made by `tests/tools/cricket-ratings/` (its README has sources, steps and rules). `tests/cricket-players.test.js` guards both rules.
-- At least five matches in the format, which is our choice: Tendulkar (1 T20I) and McGrath (2) are out of T20.
-- 220 players in all, 20 a country in each format. The 60 new ones have no photo yet, only a cartoon. Test win rate on Balanced over four countries: 53%, was 54%.
+- Tests and ODIs: at least five matches in the format, which is our choice.
+- T20 counts the IPL and other main leagues too (Michael's call: Dhoni played hundreds of IPL games), each compared with its own normal and difficulty. A player still needs a T20 international, so Warne and Lara are out, and Tendulkar and McGrath are in.
+- ODIs use internationals only. Cricsheet's domestic one-day data covers just England from 2014 and Australia from 2021 among our eight countries, so using it would favour those two.
+- 246 players in all: 20 a country in Tests and ODIs, 24 in T20. New ones have no photo yet, only a cartoon. Test win rate on Balanced over four countries: 53%, was 54%.
 - Saves are now version 3. A season under way keeps its old ratings until it ends; an unfinished draft starts again.
 - Current players' records stop at December 2026. Run the scripts again to refresh them.
 

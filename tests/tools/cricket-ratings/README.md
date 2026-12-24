@@ -4,20 +4,24 @@
 
 ## Data
 - Cricsheet ball-by-ball files (`tests_male`, `odis_male`, `t20s_male` JSON zips) and `register/people.csv`, from cricsheet.org. Downloaded 24 December 2026.
+- Cricsheet files for the main T20 leagues, saved as `l_<code>.zip`: ipl, bbl, bpl, cpl, psl, sat (SA20), ntb (Blast), ilt, lpl, mlc, msl, ssm (Super Smash), ctc (CSA T20 Challenge), sma (Syed Mushtaq Ali). Left out: The Hundred (100 balls) and club or Irish domestic games. Seasons Cricsheet lacks are not counted, such as the Blast before 2014 and the Champions League.
 - Scorecards for every Test (1877 on), ODI (1971 on) and T20I to 2023: `bhuvaneshprasad/{test-cricket-dataset-1877-2014,odi-cricket-dataset-1971-2014,t20i-cricket-dataset-2005-2014}` on Hugging Face. They name no licence, so only career totals go in the repo.
 - Both use Cricinfo match and player numbers. Each match is counted once: the scorecard if there is one, otherwise Cricsheet.
 
 ## Steps
 Put the zips and `people.csv` in one folder with these files, and the scorecards in `hf/` (see the names in `3-careers.py`). Then, in that folder:
-1. `python3 2-balls.py tests_male` (and `odis_male`, `t20s_male`)
+1. `python3 2-balls.py tests_male` (and `odis_male`, `t20s_male`, and each `l_<code>`)
 2. `python3 3-careers.py` joins everything into careers
 3. `python3 rate.py` compares each career with its era
-4. `python3 5-squads.py` picks 20 players a country for each format
+4. `python3 5-squads.py` picks 20 players a country for each format (24 for T20)
 5. `python3 6-ratings.py`, then `python3 7-export.py`, whose `data.txt` goes between the rows in `players.js`
 `check-sources.py` compares the two sources match by match. On 24 December 2026 they had 33,081 player-matches in common and disagreed in 16, mostly by one run. It also compares finished careers with a small separate table (`final_data.csv` from the Hugging Face space `corvo7/Cricket_Info_`, saved as `career-table.csv`): of players whose last match was by 2022, 4 differ, by up to one match. Wikipedia limits automated reading, so it was not used as a check.
 
 ## Rules
-- In a format's list only with five or more official matches in it. Places left open go to the best rated others (20 T20Is, 40 ODIs or 20 Tests at least).
+- Tests and ODIs: five or more matches in the format. T20: at least one T20 international and five T20s in all, because Michael wants league cricket counted but nobody who never played a T20I.
+- Each league is compared with its own normal for those years. How hard each league is comes from the same players' results in several leagues (`league factor` in `rate.py`): the IPL is hardest, Syed Mushtaq Ali and LPL easiest.
+- Players are matched by number, not name: the Imran Khan who played T20Is is not the legend.
+- Places left open go to the best rated others (20 T20Is, 40 ODIs or 20 Tests at least).
 - Normal = the average over nearby years for the same batting place, mixed half and half with all of places 1 to 7. Bowling compares with all bowlers of those years.
 - Weights are in `WT` in `rate.py`: average and strike rate for batting, economy and wicket rate for bowling. Tests use only average, plus a touch of strike rate.
 - Short careers get a few par innings or wickets added (`PRI`).

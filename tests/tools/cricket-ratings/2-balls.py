@@ -1,6 +1,6 @@
 # per-match per-player rows from cricsheet, for matches not in the scorecards, plus phase totals for all matches
 import zipfile,json,sys,collections,csv,pickle
-k=sys.argv[1];z=zipfile.ZipFile(k+'.zip');lim={'t20s_male':(6,16),'odis_male':(10,40),'tests_male':(0,0)}[k]
+k=sys.argv[1];z=zipfile.ZipFile(k+'.zip');lim={'t20s_male':(6,16),'odis_male':(10,40),'tests_male':(0,0)}.get(k,(6,16))
 ID={r['identifier']:(r['key_cricinfo'] or 'cs'+r['identifier']) for r in csv.DictReader(open('people.csv'))}
 rows=[];ph={}
 for f in z.namelist():

@@ -4,7 +4,7 @@ idxs=pickle.load(open('idx.pkl','rb'));master=pickle.load(open('master.pkl','rb'
 CS={r['key_cricinfo'] or 'cs'+r['identifier']:r['name'] for r in csv.DictReader(open('people.csv'))}
 PL={r['player_object_id']:r for r in csv.DictReader(open('hf/test_players_info.csv',encoding='utf8',errors='replace'))}
 ALIAS={'Shaheen Afridi':'Shaheen Shah Afridi','Muttiah Muralitharan':'Muthiah Muralidaran','Jeffrey Dujon':'Jeff Dujon','Steve Smith':'Steven Smith'}
-SHOW={v:k for k,v in ALIAS.items()}
+SHOW={v:k for k,v in ALIAS.items()}|{'OEG Baartman':'Ottneil Baartman'}
 NEEDBALLS={'t20':7,'odi':21,'tests':55}   # balls bowled a match to count as a bowler
 FILL={'t20':20,'odi':40,'tests':20};MIX=dict(WK=2,AR=3,BWL=6,BAT=7)
 def role(k,o,oldrole=None):
@@ -17,6 +17,11 @@ def role(k,o,oldrole=None):
         if oldrole in('AR','BWL'):return oldrole
         return 'AR' if ok else 'BWL'
     return 'BAT' if pos<=7 or oldrole in('BAT','AR') else 'BWL'
+SIZE={'t20':24,'odi':20,'tests':20}
+# Two players can share a name, so a legend is one player number: the one with the most matches for that country in all three formats.
+WHO=collections.defaultdict(collections.Counter)
+for L in idxs.values():
+    for o in L:WHO[o['d']['name'],o['t']][o['id']]+=sum(o['d']['team'].values())
 sel={}
 for k,L in idxs.items():
     by=collections.defaultdict(list)
@@ -30,18 +35,18 @@ for k,L in idxs.items():
         P=[]
         for n,r,cc in old:
             if cc!=c:continue
-            q=max(by.get((ALIAS.get(n,n),c),[]),key=lambda o:o['d']['m'],default=None)
+            q=max([o for o in by.get((ALIAS.get(n,n),c),[]) if o['id']==WHO[ALIAS.get(n,n),c].most_common(1)[0][0]],key=lambda o:o['d']['m'],default=None)
             if q and q['d']['m']>=5:q['role']=role(k,q,r);q['was']=r;q['show']=n;P.append(q)
         ids={o['id'] for o in P};R=[]
         for o in L:
-            if o['t']==c and o['id'] not in ids and o['d']['m']>=FILL[k]:
-                o['role']=role(k,o);n=o['d']['name'];o['show']=SHOW.get(n,n if not n.isdigit() else CS.get(o['id'],n))
+            if o['t']==c and o['id'] not in ids and sum(o['d']['team'].values())>=FILL[k]:
+                o['role']=role(k,o);n=o['d']['name'];n=n if not n.isdigit() else CS.get(o['id'],n);o['show']=SHOW.get(n,n)
                 if o['role'] in('BAT','WK') and o['d']['inn']<15:continue
                 R.append(o)
         R.sort(key=lambda o:-strength(o))
         cnt=collections.Counter(o['role'] for o in P);new=[]
-        while len(P)+len(new)<20:
-            need={r:MIX[r]-cnt[r] for r in MIX if MIX[r]>cnt[r]};room=20-len(P)-len(new)
+        while len(P)+len(new)<SIZE[k]:
+            need={r:MIX[r]-cnt[r] for r in MIX if MIX[r]>cnt[r]};room=SIZE[k]-len(P)-len(new)
             pick=next(o for o in R if (sum(need.values())<room or o['role'] in need));R.remove(pick);new.append(pick);cnt[pick['role']]+=1
         sel[k]+=P+new
         print(k,c,len(P),dict(cnt),'NEW:',', '.join(f"{o['show']} {o['role']} {o['d']['m']}" for o in new),'| ROLE',[(o['show'],o['was'],o['role']) for o in P if o['was']!=o['role']])

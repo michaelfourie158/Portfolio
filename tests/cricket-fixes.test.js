@@ -79,7 +79,7 @@ function assertOppositionXI({ picks, oppXI, opp }, label) {
   const names = new Set(picks.map((p) => p.n));
   assert.deepEqual(oppXI.filter((p) => ids.has(p.id) || names.has(p.n)).map((p) => p.n), [], `${label}: drafted player reused`);
   const roles = [...oppXI].sort((a, b) => a.slot - b.slot).map((p) => p.role);
-  assert.ok(roles.lastIndexOf("BAT") < roles.indexOf("BWL"), `${label}: batting order ${roles}`);
+  assert.ok(!roles.includes("BWL") || roles.lastIndexOf("BAT") < roles.indexOf("BWL"), `${label}: batting order ${roles}`);
 }
 
 test("opposition XI is balanced, unique and excludes drafted players", () => {
