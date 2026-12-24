@@ -9,7 +9,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 
 ## Where things stand
 - `main` is the live site. It has everything built so far, published and checked on 23 December, including the SA20 screens, the leaderboard fix and analytics.
-- Start new work on a fresh branch from `claude/cricket-offline` (same as `main`, plus the latest notes).
+- Start new work on a fresh branch from `claude/cricket-real-stats` (once published, same as `main`, plus the latest notes).
 
 ## Next step
 "A feel for each format": ODI, building an innings. T20 is done. See Handover notes.
@@ -25,6 +25,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 ## 2. One shared engine (published 23 December 2026)
 - [x] 160 legends with separate batting and bowling ratings (`cricket/players.js`)
 - [x] SA20-style draft, at most four guests from other countries
+- [~] Ratings from real career records, separate for each format (built 24 December on `claude/cricket-real-stats`, not published yet)
 - [x] Toss, pitch types, bowling plans and choosing the next batter (`cricket/engine.js`)
 - [x] Balance the tactics in every format
 - [x] Check it on phone and desktop
@@ -119,6 +120,14 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - On a weak signal the saved copy opens after 4 seconds. An update that can't be fetched in full leaves the old copy in place.
 - Every download is read to the end straight away. Without that, the browser's limit on open downloads blocks the rest for good, which only showed on the live site, never locally. So always run the check below on the live address after publishing too.
 - Check with `node tests/tools/cricket-offline-check.js [screenshots] [site]`. Untested on a real phone and in Safari.
+
+### Player ratings
+- Michael's rule: only real stats, and nobody can be picked in a format they never played. Never set a rating by hand.
+- `cricket/players.js` is made by `tests/tools/cricket-ratings/` (its README has sources, steps and rules). `tests/cricket-players.test.js` guards both rules.
+- At least five matches in the format, which is our choice: Tendulkar (1 T20I) and McGrath (2) are out of T20.
+- 220 players in all, 20 a country in each format. The 60 new ones have no photo yet, only a cartoon. Test win rate on Balanced over four countries: 53%, was 54%.
+- Saves are now version 3. A season under way keeps its old ratings until it ends; an unfinished draft starts again.
+- Current players' records stop at December 2026. Run the scripts again to refresh them.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.

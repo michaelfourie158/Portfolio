@@ -14,7 +14,7 @@ Put the zips and `people.csv` in one folder with these files, and the scorecards
 3. `python3 rate.py` compares each career with its era
 4. `python3 5-squads.py` picks 20 players a country for each format
 5. `python3 6-ratings.py`, then `python3 7-export.py`, whose `data.txt` goes between the rows in `players.js`
-`check-wikipedia.py` compares matches, runs and wickets with Wikipedia. Keep its long pauses: Wikipedia limits us.
+`check-sources.py` compares the two sources match by match. On 24 December 2026 they had 33,081 player-matches in common and disagreed in 16, mostly by one run. It also compares finished careers with a small separate table (`final_data.csv` from the Hugging Face space `corvo7/Cricket_Info_`, saved as `career-table.csv`): of players whose last match was by 2022, 4 differ, by up to one match. Wikipedia limits automated reading, so it was not used as a check.
 
 ## Rules
 - In a format's list only with five or more official matches in it. Places left open go to the best rated others (20 T20Is, 40 ODIs or 20 Tests at least).
