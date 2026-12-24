@@ -55,6 +55,23 @@
     { key: 'green', label: 'Green pitch', note: 'Helps fast bowlers.', edge: -0.01, pace: 0.07, spin: -0.04, bat: false },
     { key: 'dry', label: 'Dry pitch', note: 'Helps spinners.', edge: -0.01, pace: -0.03, spin: 0.08, bat: true },
   ];
+  // Batters settling in, from ball-by-ball records: each batter compared with themselves at the same stage of the innings.
+  // [balls faced, scoring speed, chance of getting out], as logarithms (0.1 is about 10% more), joined by straight lines.
+  const SETTLE = {
+    t20: [[1, -0.318, -0.306], [4, -0.074, -0.06], [7.5, 0.041, 0.043], [12, 0.083, 0.048], [17, 0.08, 0.038], [24.5, 0.081, 0.079], [37, 0.13, 0.182], [52, 0.11, 0.189]],
+    odi: [[1, -0.423, -0.174], [4, -0.198, -0.074], [7.5, -0.073, -0.023], [12, -0.002, -0.014], [17, 0.038, -0.03], [24.5, 0.055, -0.017], [37, 0.041, -0.005], [52, 0.063, 0.014], [74.5, 0.123, 0.116], [104.5, 0.148, 0.21], [144.5, 0.157, 0.323]],
+    tests: [[1, -0.29, 0.182], [4, -0.157, 0.141], [7.5, -0.083, 0.136], [12, -0.036, 0.092], [17, -0.017, 0.004], [24.5, -0.014, 0.039], [37, 0.005, 0.01], [52, 0.002, -0.03], [74.5, 0.021, -0.083], [104.5, 0.036, -0.083], [144.5, 0.068, -0.066], [195, 0.118, -0.064]],
+  };
+  // Balls a new batter needs to reach their normal speed (in Tests, their normal safety).
+  const SET_AFTER = { t20: 10, odi: 15, tests: 30 };
+  // The records are of top-seven batters. The game's innings have a whole tail of new batters, so this keeps the total scores level.
+  const LEVEL = { t20: [0.012, 0], odi: [0.025, -0.02], tests: [0.03, -0.09] };
+  function settling(format, faced) {
+    const c = SETTLE[format], i = c.findIndex((k) => k[0] >= faced), [run, out] = LEVEL[format];
+    if (i < 1) { const k = i ? c[c.length - 1] : c[0]; return { run: run + k[1], out: out + k[2] }; }
+    const [a, b] = [c[i - 1], c[i]], w = (faced - a[0]) / (b[0] - a[0]);
+    return { run: run + a[1] + (b[1] - a[1]) * w, out: out + a[2] + (b[2] - a[2]) * w };
+  }
   const isSpin = (p) => /spin/i.test(p?.style || '');
   const bowlingKind = (p) => { const s = (p?.style || '').toLowerCase(); return /orthodox/.test(s) ? 'orth' : /wrist/.test(s) ? 'wrist' : /leg/.test(s) ? 'leg' : /spin/.test(s) ? 'off' : /^left/.test(s) ? 'l' : 'r'; };
   // How this batter's hand and own record change things against this bowler, from real ball-by-ball records.
@@ -87,17 +104,16 @@
     const bat = batter?.bat ?? 60, bwl = bowler?.bwl ?? 60, power = batter?.power ?? 60;
     const phases = format === 'tests' ? 0 : (batter?.phase?.[phase]?.[0] || 0) - (bowler?.phase?.[phase]?.[1] || 0);
     const surface = pitch ? pitch.edge - (isSpin(bowler) ? pitch.spin : pitch.pace) : 0;
-    const settled = faced < 6 ? -0.05 : faced >= f.settle ? 0.05 : 0;
-    const edge = clamp((bat - 82) * 0.007 - (bwl - 82) * 0.007 + phases + surface + settled - (target ? 0.01 : 0), -0.6, 0.4);
+    const edge = clamp((bat - 82) * 0.007 - (bwl - 82) * 0.007 + phases + surface - (target ? 0.01 : 0), -0.6, 0.4);
     const hitting = (power - 78) * (format === 'tests' ? 0.006 : 0.014);
     let six = f.six[phase] * Math.exp(1.8 * edge + hitting * 1.3) * (bp[3] ?? bp[0]) * (wp[3] ?? wp[0]);
     let four = f.four[phase] * Math.exp(1.1 * edge + hitting * 0.35) * bp[0] * wp[0];
     let two = f.two[phase], single = f.single[phase] * Math.exp(0.35 * edge) * bp[1] * wp[1], three = 0.006;
-    const match = matchup(format, batter, bowler), faster = Math.exp(1.25 * match.run);
-    six *= faster; four *= faster; single *= Math.exp(0.55 * match.run);
+    const match = matchup(format, batter, bowler), set = settling(format, faced), run = match.run + set.run, faster = Math.exp(1.25 * run);
+    six *= faster; four *= faster; single *= Math.exp(0.55 * run);
     const scale = Math.min(1, 0.95 / (six + four + two + single + three));
     six *= scale; four *= scale; two *= scale; single *= scale; three *= scale;
-    return { risk: clamp(f.risk[phase] * Math.exp(match.out - f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
+    return { risk: clamp(f.risk[phase] * Math.exp(match.out + set.out - f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
   }
 
   // Plays one delivery. `rnd` returns numbers in [0, 1).
@@ -206,5 +222,5 @@
     const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = 6.3;
     return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
   }
-  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits });
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

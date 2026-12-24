@@ -57,7 +57,10 @@ Michael's order (24 December): **real match-ups** (each batter against spin and 
 
 ## 4. A feel for each format
 - [x] T20: powerplay and death-over calls (published 24 December 2026, checked on the live site)
-- [ ] ODI: building an innings
+- [~] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (built 24 December on `claude/cricket-settling`, not published yet)
+- [~] Batters settle in, in every format, from real records (same branch; replaces "ODI: building an innings")
+- [ ] Idea: tune scores to real ones
+- [ ] Idea: real grounds
 - [ ] Tests: wearing pitch, new ball and follow-on
 
 ## 5. Reasons to come back
@@ -131,12 +134,17 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - Saves are now version 3. A season under way keeps its old ratings until it ends; an unfinished draft starts again.
 - Current players' records stop at December 2026. Run the scripts again to refresh them.
 
+### Match-ups and settling in
+- From ball-by-ball records; how, and what was checked, is in `tests/tools/cricket-ratings/README.md`. Used at their real size: Michael wants real stats only, so don't exaggerate them.
+- `matchup`, `suits` and `settling` in `engine.js`. The bowler menu marks good and poor match-ups, and the bar under a batter shows when they are set.
+- Seasons saved before this have no hand or record on their players, so match-ups don't apply until a new season.
+
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.
 - 28 legends have none and show as cartoons. Wikimedia limited our requests, so wait, then use few, batched requests.
 
 ### A feel for each format
-- T20: powerplay and death-over decisions. ODI: building an innings, so early wickets matter. Tests: a pitch that wears, a new ball, follow-on.
+- T20: powerplay and death-over decisions. Settling in covers ODI. Tests: a pitch that wears, a new ball, follow-on.
 - Rules belong in `engine.js`. `tests/cricket-balance.test.js` checks that no single tactic wins everything, so run it after every rule change.
 
 - T20 calls: `pendingCall` in `play.js` works out the question from the saved state (batting at overs 0 and 16, bowling at 0, 6 and 16); answers sit in `s.calls`. Plan strength per phase is `T20_PHASES` in `engine.js`. In 1,500 simulated matches each, always Balanced wins 41%, sensible calls 59%, saving two weak bowlers 53%. Auto wins about 58%, so it plays nearly as well as a careful player.

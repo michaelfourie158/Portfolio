@@ -36,3 +36,6 @@ Put the zips and `people.csv` in one folder with these files, and the scorecards
 - Checked by comparing a batter's record in one set of years with another. Scoring speed against spin or pace repeats (correlation 0.4 to 0.5). How often they get out to one type hardly does (0.03 in T20, 0.19 in Tests). So each is shrunk by how much of it is real.
 - Left- and right-handers against each kind of bowling comes from about 3.2 million balls. Slow left-arm in T20: right-handers strike at 111, left-handers at 132.
 - The effects are used at their real size. They are strong for one batter and bowler, but worth only about a run in a whole T20 innings.
+
+## Settling in
+`python3 settle.py` (after `matchups.py`) gives the curves in `SETTLE` in `cricket/engine.js`. Each batter is compared with themselves at the same stage of the innings, because long innings mostly belong to better players. Top seven batters only, so `LEVEL` in the engine keeps total scores where they were.

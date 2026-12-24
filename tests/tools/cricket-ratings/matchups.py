@@ -10,7 +10,8 @@ for r in csv.DictReader(open('hf/test_players_info.csv',encoding='utf8',errors='
     if not s or s=='nan':continue
     # off: offbreak, leg: legbreak, orth: slow left-arm, wrist: left-arm wrist spin, r / l: right- and left-arm pace
     ST[r['player_object_id']]='orth' if 'orthodox' in s else 'wrist' if 'wrist' in s or 'chinaman' in s else 'leg' if 'leg' in s else 'off' if 'off' in s or 'slow' in s and 'medium' not in s else 'l' if s.startswith('left') else 'r'
-V=collections.defaultdict(lambda:[0,0,0]);H=collections.defaultdict(lambda:[0,0,0]);SP={'off','leg','orth','wrist'};SET=collections.defaultdict(lambda:[0,0,0,0,0]);kn=tot=0;unk=collections.Counter()
+V=collections.defaultdict(lambda:[0,0,0]);H=collections.defaultdict(lambda:[0,0,0]);SP={'off','leg','orth','wrist'};SET=collections.defaultdict(lambda:[0,0,0])
+EDGE=[0,3,6,10,15,20,30,45,60,90,120,170];kn=tot=0;unk=collections.Counter()
 for f in z.namelist():
     if not f.endswith('.json'):continue
     g=json.loads(z.read(f));I=g['info'];reg=I['registry']['people'];y=int(I['dates'][0][:4])
@@ -31,6 +32,6 @@ for f in z.namelist():
                     if s in HAND and order.index(s)<7:x=H[HAND[s],t,h];x[0]+=r;x[1]+=lb;x[2]+=out
                 else:unk[w,b['bowler']]+=1
                 n=faced[s];pos=min(order.index(s)+1,11)
-                x=SET[min(n,199),0 if pos<=3 else 1 if pos<=7 else 2,h];x[0]+=r;x[1]+=lb;x[2]+=out;x[3]+=r==4;x[4]+=r==6
+                x=SET[s if pos<=7 else 'tail',sum(n>=e for e in EDGE)-1,h];x[0]+=r;x[1]+=lb;x[2]+=out
                 faced[s]+=lb
 pickle.dump((dict(V),dict(SET),dict(H)),open('mu_'+k+'.pkl','wb'));print(k,'bowler type known for',round(100*kn/tot),'% of balls',unk.most_common(4))

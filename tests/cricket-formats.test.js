@@ -403,3 +403,13 @@ test("Key Moments uses a few resumable stops in limited and Test matches", () =>
     assert.ok(stops<=most);
   }
 });
+test("new batters start slowly and settle, in every format", () => {
+  const E = CricketEngine;
+  for (const format of ["t20", "odi", "tests"]) {
+    const at = (faced) => E.settling(format, faced);
+    assert.ok(at(0).run < -0.2 && at(E.SET_AFTER[format]).run > -0.02, format);
+    assert.ok(at(1000).run > at(E.SET_AFTER[format]).run, format);
+    for (let n = 0; n < 300; n++) assert.ok(Number.isFinite(at(n).run + at(n).out));
+  }
+  assert.ok(E.settling("tests", 0).out > E.settling("tests", 60).out, "in Tests a new batter is easier to get out");
+});
