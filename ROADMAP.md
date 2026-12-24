@@ -12,7 +12,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - Start new work on a fresh branch from `claude/cricket-sa20-look` (same as `main`, plus the latest notes).
 
 ## Next step
-"A feel for each format", starting with T20 powerplay and death-over calls. See Handover notes.
+"A feel for each format": ODI, building an innings. T20 is done. See Handover notes.
 
 - **Published 24 December, checked on the live site**: SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
 
@@ -55,7 +55,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [ ] SA20 players get their own cartoon faces
 
 ## 4. A feel for each format
-- [~] T20: powerplay and death-over calls (built 24 December on `claude/cricket-t20-feel`, waiting for Michael's go-ahead)
+- [x] T20: powerplay and death-over calls (published 24 December 2026, checked on the live site)
 - [ ] ODI: building an innings
 - [ ] Tests: wearing pitch, new ball and follow-on
 
