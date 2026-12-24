@@ -9,13 +9,15 @@
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
   // risk = wicket chance per ball; other rows = chance of that many runs, by phase.
+  // Tuned until simulated matches gave the same share of every kind of ball, at each stage, as real ones between these eight
+  // countries since 2015 (tests/tools/cricket-ratings/fit.js).
   const FORMATS = {
-    t20: { overs: 20, quota: 24, wide: 0.03, noBall: 0.005, skill: 1.1, settle: 14,
-      risk: [0.041, 0.041, 0.07], six: [0.042, 0.042, 0.085], four: [0.135, 0.092, 0.125], two: [0.055, 0.08, 0.1], single: [0.33, 0.43, 0.37] },
-    odi: { overs: 50, quota: 60, wide: 0.022, noBall: 0.003, skill: 1.3, settle: 24,
-      risk: [0.023, 0.021, 0.05], six: [0.011, 0.013, 0.05], four: [0.1, 0.066, 0.11], two: [0.04, 0.055, 0.09], single: [0.27, 0.41, 0.41] },
-    tests: { overs: 0, quota: Infinity, wide: 0.004, noBall: 0.006, skill: 1.7, settle: 40,
-      risk: [0.0155, 0.0155, 0.0155], six: [0.004, 0.004, 0.004], four: [0.066, 0.066, 0.066], two: [0.04, 0.04, 0.04], single: [0.22, 0.22, 0.22] },
+    t20: { overs: 20, quota: 24, wide: [0.0333, 0.0324, 0.048], noBall: [0.004, 0.003, 0.0069], skill: 1.1, settle: 14,
+      risk: [0.0272, 0.0442, 0.0641], six: [0.0397, 0.0549, 0.0811], four: [0.1168, 0.0906, 0.123], three: [0.0071, 0.003, 0.0041], two: [0.0537, 0.0769, 0.1141], single: [0.3396, 0.489, 0.4723] },
+    odi: { overs: 50, quota: 60, wide: [0.0277, 0.0189, 0.0333], noBall: [0.0022, 0.0016, 0.0036], skill: 1.3, settle: 24,
+      risk: [0.0224, 0.0199, 0.0401], six: [0.0143, 0.0154, 0.0412], four: [0.12, 0.0673, 0.0916], three: [0.0097, 0.0046, 0.0042], two: [0.0425, 0.0523, 0.0868], single: [0.1995, 0.3838, 0.4571] },
+    tests: { overs: 0, quota: Infinity, wide: [0.0022, 0.0022, 0.0022], noBall: [0.0051, 0.0051, 0.0051], skill: 1.7, settle: 40,
+      risk: [0.0144, 0.0144, 0.0144], six: [0.0055, 0.0055, 0.0055], four: [0.0714, 0.0714, 0.0714], three: [0.0093, 0.0093, 0.0093], two: [0.0377, 0.0377, 0.0377], single: [0.1664, 0.1664, 0.1664] },
   };
   // Each plan is [boundary multiplier, single multiplier, wicket multiplier].
   // tests/cricket-balance.test.js checks that no plan wins in every situation.
@@ -72,6 +74,10 @@
     const [a, b] = [c[i - 1], c[i]], w = (faced - a[0]) / (b[0] - a[0]);
     return { run: run + a[1] + (b[1] - a[1]) * w, out: out + a[2] + (b[2] - a[2]) * w };
   }
+  // Tests: the pitch wears. By innings, [scoring speed, chance of getting out] as logarithms, from Tests since 2015,
+  // compared with the first two innings and batters in the same places.
+  const WEAR = { spin: [[0.038, -0.041], [-0.039, 0.037], [0.028, 0.212], [-0.09, 0.324]], pace: [[0.011, -0.019], [-0.012, 0.02], [-0.002, 0.119], [-0.045, 0.133]] };
+  const wear = (format, bowler, innings) => (format === 'tests' && WEAR[isSpin(bowler) ? 'spin' : 'pace'][innings]) || [0, 0];
   const isSpin = (p) => /spin/i.test(p?.style || '');
   const bowlingKind = (p) => { const s = (p?.style || '').toLowerCase(); return /orthodox/.test(s) ? 'orth' : /wrist/.test(s) ? 'wrist' : /leg/.test(s) ? 'leg' : /spin/.test(s) ? 'off' : /^left/.test(s) ? 'l' : 'r'; };
   // How this batter's hand and own record change things against this bowler, from real ball-by-ball records.
@@ -97,7 +103,7 @@
     return { state, value: ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
   }
 
-  function odds(format, { batter, bowler, phase, batPlan, bowlPlan, faced = 0, pitch, target = false }) {
+  function odds(format, { batter, bowler, phase, batPlan, bowlPlan, faced = 0, pitch, target = false, innings }) {
     const f = FORMATS[format], t20 = format === 't20';
     const bp = t20 ? t20Plan('bat', batPlan, phase, faced, bowler) : PLANS[format].bat[batPlan] || PLANS[format].bat.balanced;
     const wp = t20 ? t20Plan('bowl', bowlPlan, phase, faced, bowler) : PLANS[format].bowl[bowlPlan] || PLANS[format].bowl.balanced;
@@ -108,19 +114,19 @@
     const hitting = (power - 78) * (format === 'tests' ? 0.006 : 0.014);
     let six = f.six[phase] * Math.exp(1.8 * edge + hitting * 1.3) * (bp[3] ?? bp[0]) * (wp[3] ?? wp[0]);
     let four = f.four[phase] * Math.exp(1.1 * edge + hitting * 0.35) * bp[0] * wp[0];
-    let two = f.two[phase], single = f.single[phase] * Math.exp(0.35 * edge) * bp[1] * wp[1], three = 0.006;
-    const match = matchup(format, batter, bowler), set = settling(format, faced), run = match.run + set.run, faster = Math.exp(1.25 * run);
+    let two = f.two[phase], single = f.single[phase] * Math.exp(0.35 * edge) * bp[1] * wp[1], three = f.three[phase];
+    const match = matchup(format, batter, bowler), set = settling(format, faced), worn = wear(format, bowler, innings), run = match.run + set.run + worn[0], faster = Math.exp(1.25 * run);
     six *= faster; four *= faster; single *= Math.exp(0.55 * run);
     const scale = Math.min(1, 0.95 / (six + four + two + single + three));
     six *= scale; four *= scale; two *= scale; single *= scale; three *= scale;
-    return { risk: clamp(f.risk[phase] * Math.exp(match.out + set.out - f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
+    return { risk: clamp(f.risk[phase] * Math.exp(match.out + set.out + worn[1] - f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
   }
 
   // Plays one delivery. `rnd` returns numbers in [0, 1).
   function deliver(format, situation, rnd) {
-    const f = FORMATS[format], extra = rnd();
-    if (extra < f.wide) return { type: 'Wd', runs: 1 };
-    if (extra < f.wide + f.noBall) return { type: 'Nb', runs: 1 };
+    const f = FORMATS[format], extra = rnd(), wide = f.wide[situation.phase ?? 1], noBall = f.noBall[situation.phase ?? 1];
+    if (extra < wide) return { type: 'Wd', runs: 1 };
+    if (extra < wide + noBall) return { type: 'Nb', runs: 1 };
     const o = odds(format, situation);
     if (rnd() < o.risk * (situation.freeHit ? 0.08 : 1)) {
       const pick = rnd(), how = situation.freeHit ? 'run out' : pick < 0.58 ? 'caught' : pick < 0.79 ? 'bowled' : pick < 0.94 ? 'lbw' : 'run out';
@@ -168,7 +174,7 @@
   }
   // saved: optional ids of two bowlers held for the death (T20), with all: every bowler in the side.
   // batters: the two at the crease, so the captain can pick a good match-up.
-  function chooseBowler(format, legal, ballsOf, over, pitch, rnd, saved, all, batters) {
+  function chooseBowler(format, legal, ballsOf, over, pitch, rnd, saved, all, batters, innings) {
     if (format === 't20' && saved?.length) legal = holdBack(legal, all || legal, ballsOf, over, saved);
     const phase = phaseOf(format, over);
     let best = null, top = -Infinity;
@@ -176,7 +182,8 @@
       const spin = isSpin(p), opening = format === 'tests' && over < 12;
       let value = p.bwl + rnd() * 10 - ballsOf(p.id) * (format === 't20' ? 0.14 : format === 'odi' ? 0.12 : 0.1);
       value += (p.phase?.[phase]?.[1] || 0) * 90 + (pitch ? (spin ? pitch.spin : pitch.pace) * 90 : 0);
-      value += suits(format, p, batters) * 100;
+      const worn = wear(format, p, innings);
+      value += (suits(format, p, batters) + worn[1] - worn[0]) * 100;
       if (spin && (phase === 0 || opening)) value -= 12;
       // Save a death specialist's overs for the end.
       if (phase === 1 && p.phase?.[2]?.[1] && ballsOf(p.id) >= FORMATS[format].quota / 2) value -= 14;
@@ -222,5 +229,5 @@
     const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = 6.3;
     return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
   }
-  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER });
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER, wear });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

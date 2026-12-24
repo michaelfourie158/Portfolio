@@ -198,11 +198,11 @@ test("a bowler picked by hand beats the saved ones, and the innings still finish
 });
 
 // A fingerprint, so a change meant for T20 can't move ODI and Test odds unnoticed. Last changed on purpose when
-// batters settling in came to every format (24 December 2026).
+// scores were tuned to real matches (24 December 2026).
 test("ODI and Test odds are unchanged", () => {
   const hash = crypto.createHash("sha256");
   for (const f of ["odi", "tests"]) for (const phase of [0, 1, 2]) for (const batPlan of Object.keys(E.PLANS[f].bat)) for (const bowlPlan of Object.keys(E.PLANS[f].bowl))
     for (const faced of [0, 10, 50]) for (const [bat, bwl, power] of [[60, 95, 60], [90, 80, 88], [82, 82, 78]]) for (const pitch of E.PITCHES)
       hash.update(JSON.stringify(E.odds(f, { batter: { bat, power, phase: [[0.1, 0], [0.05, 0], [0.2, 0]] }, bowler: { bwl, style: "Right arm off spin", phase: [[0, 0.05], [0, 0.1], [0, 0.15]] }, phase, batPlan, bowlPlan, faced, pitch, target: faced === 10 })));
-  assert.equal(hash.digest("hex"), "e21aa0273bd449b23701823c1854878ccfb9123aac62acefcc8fd0542033676e");
+  assert.equal(hash.digest("hex"), "f000d12d76b03f8a96b3251336049e042d99a2d97487269516179a1d43bfed7e");
 });

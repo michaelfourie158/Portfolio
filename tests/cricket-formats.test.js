@@ -145,7 +145,7 @@ test("a Test finishing on the last ball of day five is a draw", () => {
 
 test("a wide adds a run without using a legal ball and appears in the live over", () => {
   let seed=1;
-  while(CricketEngine.next(seed).value>=CricketEngine.FORMATS.tests.wide)seed++;
+  while(CricketEngine.next(seed).value>=CricketEngine.FORMATS.tests.wide[1])seed++;
   const saved={"cricket-tests-save-v1":JSON.stringify({team:"South Africa",opp:"India",stage:"Test 1 of 3",round:0,innings:0,firstBatTeam:"South Africa",score:[0,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],extras:[0,0,0,0],balls:5,inningsBalls:[5,0,0,0],totalBalls:5,day:1,seed,logs:[],result:"",tactic:"balanced",picks:[],oppXI:[],batting:[[],[],[],[]],bowling:[[],[],[],[]],battingPair:[[0,1],[0,1],[0,1],[0,1]],overEvents:[[],[],[],[]],overEventNo:[0,-1,-1,-1]})};
   const game=browser("/cricket/tests/",.5,saved);game.click("[data-ball]");
   const state=JSON.parse(game.store.get("cricket-tests-save-v1"));
@@ -412,4 +412,10 @@ test("new batters start slowly and settle, in every format", () => {
     for (let n = 0; n < 300; n++) assert.ok(Number.isFinite(at(n).run + at(n).out));
   }
   assert.ok(E.settling("tests", 0).out > E.settling("tests", 60).out, "in Tests a new batter is easier to get out");
+});
+test("a Test pitch wears, and helps spinners most", () => {
+  const E = CricketEngine, risk = (style, innings, f = "tests") => E.odds(f, { batter: { bat: 82, power: 78 }, bowler: { bwl: 85, style }, phase: 1, innings, faced: 40 }).risk;
+  const spin = risk("Right-arm offbreak spin", 3) / risk("Right-arm offbreak spin", 0), pace = risk("Right-arm fast", 3) / risk("Right-arm fast", 0);
+  assert.ok(spin > 1.3 && pace > 1.1 && spin > pace);
+  assert.equal(risk("Right-arm fast", 1, "odi"), risk("Right-arm fast", 0, "odi"));
 });

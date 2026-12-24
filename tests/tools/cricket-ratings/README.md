@@ -39,3 +39,9 @@ Put the zips and `people.csv` in one folder with these files, and the scorecards
 
 ## Settling in
 `python3 settle.py` (after `matchups.py`) gives the curves in `SETTLE` in `cricket/engine.js`. Each batter is compared with themselves at the same stage of the innings, because long innings mostly belong to better players. Top seven batters only, so `LEVEL` in the engine keeps total scores where they were.
+
+## Real scores
+1. `python3 real_scores.py` (in the data folder) writes `real_scores.json`: the share of every kind of ball at each stage, eight main countries since 2015.
+2. Put `sim.js` in a work folder W and the json in W/cs. From the repo: `node tests/tools/cricket-ratings/fit.js W t20 60 4 2` (matches, rounds, processes; ODI 24 4 2, Tests 14 4 4). It plays matches, compares, adjusts and writes `fit_<format>.json`; copy the numbers into `FORMATS`. Delete that file to start again from the engine's numbers.
+3. `python3 wear.py` gives `WEAR`.
+Real averages: T20 172 and 154; ODI 274 and 236; Tests 329, 299, 249 and 184.

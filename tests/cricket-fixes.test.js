@@ -163,7 +163,7 @@ test("a captain is set automatically at 11 picks", () => {
 test("a wide's log line names the bowling side", () => {
   // Find a match seed whose first roll is a wide in every format.
   let seed = 1;
-  while (CricketEngine.next(seed).value >= CricketEngine.FORMATS.tests.wide) seed++;
+  while (CricketEngine.next(seed).value >= CricketEngine.FORMATS.tests.wide[1]) seed++;
   for (const kind of KINDS) {
     for (const [batting, bowling] of [["South Africa", "India"], ["India", "South Africa"]]) {
       const game = browser(kind, 1, {

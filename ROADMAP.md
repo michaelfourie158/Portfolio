@@ -59,7 +59,7 @@ Real match-ups and settling in are live. Nothing picked yet. Ideas: tune scores 
 - [x] T20: powerplay and death-over calls (published 24 December 2026, checked on the live site)
 - [x] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (published 24 December)
 - [x] Batters settle in, in every format, from real records (published 24 December; replaces "ODI: building an innings")
-- [ ] Idea: tune scores to real ones
+- [~] Tune scores to real ones, including a Test pitch that wears (built 24 December on `claude/cricket-real-scores`, not published yet)
 - [ ] Idea: real grounds
 - [ ] Tests: wearing pitch, new ball and follow-on
 
@@ -138,6 +138,10 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - From ball-by-ball records; how, and what was checked, is in `tests/tools/cricket-ratings/README.md`. Used at their real size: Michael wants real stats only, so don't exaggerate them.
 - `matchup`, `suits` and `settling` in `engine.js`. The bowler menu marks good and poor match-ups, and the bar under a batter shows when they are set.
 - Seasons saved before this have no hand or record on their players, so match-ups don't apply until a new season.
+
+### Real scores
+- `FORMATS` in `engine.js` is fitted by `tests/tools/cricket-ratings/fit.js` (its README has the steps). Refit after any change that moves scores, instead of nudging numbers by hand.
+- Fitted on half Auto, half Balanced play. Real Test wear by innings, for spin and pace, is `WEAR`. Real draws (14% since 2015) hardly happen here, because there is no rain and the computer never declares.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.
