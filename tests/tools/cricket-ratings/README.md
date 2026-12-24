@@ -48,3 +48,6 @@ Real averages: T20 172 and 154; ODI 274 and 236; Tests 329, 299, 249 and 184.
 
 ## Real grounds
 `python3 grounds.py` (reads every ball at the grounds in `ground_list.py`), `python3 grounds_fit.py` (each ground against what is normal for the format, years, stage, batting place and both teams; small samples are pulled towards normal by the measured match-to-match noise), then `python3 grounds_export.py > rows.txt`. Paste the rows into `ROWS` in `cricket/grounds.js`. T20 includes leagues. Needs 10 T20s, 6 ODIs or 4 Tests at a ground. The adding of grounds left average scores where they were, so `FORMATS` was not refitted.
+
+## Test draws
+`python3 weather.py` fits how much of each day is lost, by country, to the length and result of real Tests. `python3 declare.py` (needs numpy) fits the chance of a declaration at the end of each over. The figures go into `WET` and `declares` in `cricket/engine.js`.

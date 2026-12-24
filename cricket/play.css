@@ -125,3 +125,4 @@ body.match-active:not(#_) .mx-confirm .mx-main:disabled{opacity:.5}
 @media(max-width:380px){.mx-final.many{flex-direction:column;justify-content:center;align-items:flex-start;gap:2px}.mx-final.many b{font-size:15px}.mx-final.many strong{font-size:17px}}
 #matchContext i{font-style:normal}
 @media(max-width:899px){#matchContext .mx-wide{display:none}}
+.mx-news{font-weight:700;white-space:normal}

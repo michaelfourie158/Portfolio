@@ -60,6 +60,7 @@ Real match-ups, settling in, real scores and real grounds are live. Nothing pick
 - [x] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (published 24 December)
 - [x] Batters settle in, in every format, from real records (published 24 December; replaces "ODI: building an innings")
 - [x] Tune scores to real ones, including a Test pitch that wears (published 24 December)
+- [~] Test draws: rain, declarations and batting for the draw (built 24 December on `claude/cricket-test-draws`, not published yet)
 - [x] Real grounds, with their own look (published 24 December)
 - [ ] Tests: wearing pitch, new ball and follow-on
 
@@ -89,6 +90,7 @@ Real match-ups, settling in, real scores and real grounds are live. Nothing pick
 
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
+- [ ] Google Analytics on the site (Michael asked 24 December; not started. Ask him to /compact first. Needs his measurement ID, a consent step and a privacy note change)
 - [ ] Set up a free Supabase database through its Claude connector, for the next features that need one (Michael's idea, 23 December)
 - [ ] Optional sign-up that saves progress and trophies across devices
 - [ ] Move saves already on the device into a new account
@@ -147,6 +149,10 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - `cricket/grounds.js` is generated (see `tests/tools/cricket-ratings/README.md`); `cricket/ground-art.js` draws 20 famous grounds, and a general look for each country for the rest. The drawings are simplified, not checked against photos.
 - One country hosts a whole tournament, with the final at its biggest ground. A Test series is in one of the two countries. The old made-up pitches (`PITCHES`) are only for matches saved before this.
 - SA20 loads `match-fx.js` too but passes no ground, so it looks the same.
+
+### Test draws
+- `testDays` (time lost to weather, by country) and `declares` (when captains declare) in `engine.js` are fitted to real Tests since 2010 by `weather.py` and `declare.py` in `tests/tools/cricket-ratings`. Simulated: about 10% draws (real 14%), 30% of third innings declared (real 30%), 319 overs a match (real 310).
+- The computer, Auto and Instant Result declare by themselves. Otherwise the player is asked once an innings, when half of real captains would have declared. There is no follow-on yet; real captains enforce it in about 4 of 10 chances.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.

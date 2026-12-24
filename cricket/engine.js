@@ -209,7 +209,8 @@
     if (format === 'tests') {
       if (!target) return 'balanced';
       const rate = (target - runs) * 6 / Math.max(1, ballsLeftInMatch);
-      return rate > 4.6 || (wickets >= 7 && rate > 2.5) ? 'defend' : 'balanced';
+      // With the win out of reach, bat for the draw.
+      return rate > 4.6 || target - runs > 32 * (10 - wickets) ? 'defend' : 'balanced';
     }
     const left = Math.max(1, FORMATS[format].overs * 6 - balls);
     if (target) {
@@ -231,5 +232,27 @@
     const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = 6.3;
     return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
   }
-  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER, wear, terrain });
+  // Tests: time lost to weather, and declarations. Both fitted to real Tests since 2010 (weather.py and declare.py).
+  // The chance of a wet day by country. A dry day has about 88 overs; a wet one loses a share of it.
+  const WET = { Australia: 0.053, England: 0.156, India: 0.031, 'New Zealand': 0.106, Pakistan: 0.116, 'South Africa': 0.096, 'Sri Lanka': 0.15, 'West Indies': 0.145 };
+  // Returns the number of balls bowled by the end of each of the five days.
+  function testDays(country, rnd) {
+    const ends = [];
+    for (let day = 0, total = 0; day < 5; day++) {
+      let overs = Math.min(90, 88 + 5 * (rnd() + rnd() + rnd() + rnd() + rnd() + rnd() - 3) * Math.SQRT2);
+      if (rnd() < (WET[country] ?? 0.1)) overs *= 1 - rnd() ** 0.8;
+      total += Math.max(day ? 0 : 1, Math.round(overs)) * 6;
+      ends.push(total);
+    }
+    return ends;
+  }
+  // The chance that a real captain declares at the end of this over. `lead` is after this innings so far; `left` is overs left.
+  function declares(innings, { score, lead, left, wickets }) {
+    if (wickets >= 10 || left <= 0 || innings > 2) return 0;
+    const z = innings === 0 ? -11.02 + 1.72 * score / 100 - 1.18 * left / 100 + 0.343 * wickets
+      : innings === 1 ? -6.79 + 1.13 * lead / 100 - 1.31 * left / 100 + 0.361 * wickets
+        : lead < 60 ? -99 : -7.72 + 1.53 * Math.min(lead, 600) / 100 - 1.98 * left / 100 - 0.11 * Math.min(6, lead / Math.max(left, 15)) + 0.232 * wickets;
+    return 1 / (1 + Math.exp(-z));
+  }
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER, wear, terrain, testDays, declares });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

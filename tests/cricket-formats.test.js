@@ -419,3 +419,14 @@ test("a Test pitch wears, and helps spinners most", () => {
   assert.ok(spin > 1.3 && pace > 1.1 && spin > pace);
   assert.equal(risk("Right-arm fast", 1, "odi"), risk("Right-arm fast", 0, "odi"));
 });
+test("rain takes time from Tests, more often in England than in India", () => {
+  const E = CricketEngine; let state = 7; const rnd = () => { const x = E.next(state); state = x.state; return x.value; };
+  const lost = (country) => { let sum = 0; for (let i = 0; i < 1500; i++) { const d = E.testDays(country, rnd); assert.equal(d.length, 5); d.forEach((x, k) => assert.ok(x % 6 === 0 && x > 0 && x - (d[k - 1] || 0) >= 0 && x - (d[k - 1] || 0) <= 540)); sum += 450 - d[4] / 6; } return sum / 1500; };
+  const england = lost("England"), india = lost("India");
+  assert.ok(england > india + 15 && india > 8 && england < 75, `${england} ${india}`);
+});
+test("captains declare with a big lead, and hardly ever with a small one", () => {
+  const p = (lead, left, i = 2) => CricketEngine.declares(i, { score: 300, lead, left, wickets: 5 });
+  assert.ok(p(500, 150) > 0.05 && p(200, 200) < 0.002 && p(400, 100) > p(400, 200) && p(-20, 100) === 0 || p(-20, 100) < 1e-6);
+  assert.equal(p(500, 100, 3), 0, "never in the last innings");
+});

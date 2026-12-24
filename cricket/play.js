@@ -199,6 +199,7 @@
     s.grounds??=[];
     const place=Grounds.choose(kind,s.host,s.grounds,final,rnd());
     s.ground=place.key;s.grounds.push(place.key);s.pitch=null;
+    s.dayEnds=kind==="tests"?E.testDays(place.country,rnd):null;s.itch=[0,0,0];s.declared=[];s.news=null;
     s.tossWon = rnd() < .5;
     // Captains bat first as often as they really do at this ground.
     s.firstBatTeam = s.tossWon === (rnd() < place.batFirst) ? s.team : s.opp;
@@ -387,7 +388,7 @@
   }
   function closeDialog(){document.querySelector(".dx-dialog")?.remove?.()}
   function menuDialog(){track("menu");const season=!!(s.draftReady&&s.dashboard);openDialog("draftMenu",`<h2>Menu</h2><button type="button" data-rating-toggle>${s.showRatings===false?"Show ratings":"Hide ratings"}</button><button type="button" data-restart>Start again</button><a href="/cricket/">All cricket games</a><button type="button" data-how-rated>How ratings work</button><a href="/cricket/privacy/">Privacy and counting</a><p class="dx-offline" data-offline role="status">${globalThis.CricketOffline?.text()||""}</p><button type="button" class="dx-close" data-close>Back to the ${season?"season":"draft"}</button>`)}
-  function ratingsDialog(){closeDialog();const t20=kind==="t20",f=kind==="odi"?"one-day internationals":"Test matches";openDialog("ratingsInfo",`<h2>How ratings work</h2><p>${t20?"Every rating is worked out from real T20 records: internationals, plus the IPL and other main leagues. Only players who played a T20 international are here.":`Every rating is worked out from real career records in ${f}. A player needs at least five matches in the format to be in this game.`}</p><p><b>Batting</b> compares runs per dismissal${kind==="tests"?"":" and scoring speed"} with what was normal in those years${t20?" and that league":""}, for that place in the order.</p><p><b>Bowling</b> does the same with runs conceded and wickets.</p>${t20?"<p>Runs in an easier league count for less. How much less is measured from players who played in both.</p>":""}<p><b>Power</b> is scoring speed and sixes. <b>Economy</b> is runs conceded an over.</p><p><b>Match-ups</b> are real too: how fast each batter scores against spin and pace, and how each kind of bowling does against left- and right-handers.</p><p><b>Settling in:</b> new batters start slowly${kind==="tests"?" and get out more often":""}, as they really do. The bar under a batter fills up until they are set, after about ${E.SET_AFTER[kind]} balls.</p><p><b>Scores</b> are tuned to real matches between these eight countries since 2015${kind==="tests"?". The pitch wears too: in the last innings, spinners take wickets about 38% more often than at the start, and fast bowlers about 14% more":""}.</p><p><b>Grounds</b> play as they really do. Scoring speed, and the help for spin and pace, come from ball-by-ball records at each one${t20?", leagues included":""}, compared with what is normal for the teams and years. Grounds with only a few matches are left out.</p><p>Short careers are pulled towards an ordinary record, because a few good games prove less. Keeping and captaincy don't count.</p><p>Records from Cricsheet and published scorecards, up to December 2026.${t20?" Some early league seasons are missing.":""} These are unofficial game ratings.</p><button type="button" class="dx-close" data-close>Close</button>`)}
+  function ratingsDialog(){closeDialog();const t20=kind==="t20",f=kind==="odi"?"one-day internationals":"Test matches";openDialog("ratingsInfo",`<h2>How ratings work</h2><p>${t20?"Every rating is worked out from real T20 records: internationals, plus the IPL and other main leagues. Only players who played a T20 international are here.":`Every rating is worked out from real career records in ${f}. A player needs at least five matches in the format to be in this game.`}</p><p><b>Batting</b> compares runs per dismissal${kind==="tests"?"":" and scoring speed"} with what was normal in those years${t20?" and that league":""}, for that place in the order.</p><p><b>Bowling</b> does the same with runs conceded and wickets.</p>${t20?"<p>Runs in an easier league count for less. How much less is measured from players who played in both.</p>":""}<p><b>Power</b> is scoring speed and sixes. <b>Economy</b> is runs conceded an over.</p><p><b>Match-ups</b> are real too: how fast each batter scores against spin and pace, and how each kind of bowling does against left- and right-handers.</p><p><b>Settling in:</b> new batters start slowly${kind==="tests"?" and get out more often":""}, as they really do. The bar under a batter fills up until they are set, after about ${E.SET_AFTER[kind]} balls.</p><p><b>Scores</b> are tuned to real matches between these eight countries since 2015${kind==="tests"?". The pitch wears too: in the last innings, spinners take wickets about 38% more often than at the start, and fast bowlers about 14% more":""}.</p><p><b>Grounds</b> play as they really do. Scoring speed, and the help for spin and pace, come from ball-by-ball records at each one${t20?", leagues included":""}, compared with what is normal for the teams and years. Grounds with only a few matches are left out.</p>${kind==="tests"?"<p><b>Rain and declarations</b> follow real Tests too: how often it rains in each country, and when captains really declare.</p>":""}<p>Short careers are pulled towards an ordinary record, because a few good games prove less. Keeping and captaincy don't count.</p><p>Records from Cricsheet and published scorecards, up to December 2026.${t20?" Some early league seasons are missing.":""} These are unofficial game ratings.</p><button type="button" class="dx-close" data-close>Close</button>`)}
   function redrawDialog(){const p=shown();openDialog("redrawMenu",`<h2>Redraw</h2><p>You have ${s.rerolls} left for the whole draft.</p><button type="button" data-redraw>All five cards<small>Uses 1</small></button><button type="button" data-hold-redraw ${s.rerolls<2?"disabled":""}>Keep ${esc(p.n)}<small>Redraws the other four. Uses 2</small></button><button type="button" class="dx-close" data-close>Cancel</button>`)}
   function teamSheet(canMove){
     return `<ol class="dx-list sx-xi">${roster().map((p,j)=>p?`<li><i>${j+1}</i><span class="dx-face">${picture(p)}</span><span class="dx-who"><b>${esc(p.n)}${Number(s.captain)===p.id?' <span class="sx-cap" title="Captain">C</span>':''}</b><small>${esc(roleName[p.role])}${p.country===s.team?'':` · ${teamCode(p.country)} guest`}</small></span>${s.showRatings!==false?`<strong>${p.ov}</strong>`:''}${canMove?`<button type="button" data-move="${j+1},-1" aria-label="Move ${esc(p.n)} up" ${j?'':'disabled'}>▲</button><button type="button" data-move="${j+1},1" aria-label="Move ${esc(p.n)} down" ${j<10?'':'disabled'}>▼</button>`:''}</li>`:'').join('')}</ol>${canMove?'<p class="sx-hint">Use the arrows to change your batting order before the match starts.</p>':''}`;
@@ -533,7 +534,7 @@
     }
     const bowler=bowlers.find(x=>x.id===s.overBowlerId);
     let batterStat=batter&&s.batting[i].find(x=>x.id===batter.id);
-    const state={runs:s.score[i],wickets,balls:s.balls,target,ballsLeftInMatch:2700-s.totalBalls,faced:batterStat?.balls||0,bowler};
+    const state={runs:s.score[i],wickets,balls:s.balls,target,ballsLeftInMatch:ballsLeft(),faced:batterStat?.balls||0,bowler};
     const plan=(ours,table,auto)=>ours&&intent in table?intent:ours&&intent!=="auto"?"balanced":auto(kind,state);
     const hit=E.deliver(kind,{batter,bowler,innings:i,phase:E.phaseOf(kind,over),batPlan:plan(batUs,E.PLANS[kind].bat,E.autoBatting),bowlPlan:plan(!batUs,E.PLANS[kind].bowl,E.autoBowling),faced:batterStat?.balls||0,pitch:pitchOf(),target:!!target,freeHit:!!s.freeHit,fielders},rnd);
     const extra=hit.type==="Wd"||hit.type==="Nb", run=hit.runs, who=batter?`${bowler?`${bowler.n} to `:''}${batter.n}`:bats;
@@ -574,7 +575,7 @@
     if(!extra){s.balls++;s.totalBalls++;s.inningsBalls[i]=s.balls;if(s.balls%6===0)s.battingPair[i].reverse();}
     s.overs[i] = Math.floor(s.balls / 6);
     if (kind === "tests")
-      s.day = Math.min(5, 1 + Math.floor(s.totalBalls / 540));
+      changeDay();
     const chase = target !== null && s.score[i] >= target,
       allOut = s.wickets[i] >= 10,
       complete =
@@ -586,9 +587,10 @@
       kind === "tests" && i === 2 && allOut && ownTotal < (s.score[1] || 0);
     const decisiveFinish =
       kind === "tests" && ((i === 3 && (allOut || chase)) || losesByInnings);
-    if (kind === "tests" && s.totalBalls >= 2700 && !decisiveFinish) {
+    if (kind === "tests" && s.totalBalls >= matchEnd() && !decisiveFinish) {
       finishMatch("Draw",true);
     } else if (complete) finishInnings();
+    else if (!extra && s.balls % 6 === 0 && wantsToDeclare(batUs, intent)) declare(true);
     else {
       save();
       if (paint) render();
@@ -608,7 +610,7 @@
     if(call>=3&&kind!=="t20"){s.momentStopCount=4;save();quickComplete();return;}
     const startInnings=s.innings,startDay=s.day;
     let targetBalls=null;
-    if(kind==="tests")targetBalls=Math.min(2700,(s.day+1)*540);
+    if(kind==="tests")targetBalls=matchEnd();
     else if(kind==="t20")targetBalls=s.balls<36?36:s.balls<96?96:limit*6;
     else if(startInnings===0)targetBalls=([10,40,limit][Math.min(call,2)])*6;
     else targetBalls=([10,40][Math.min(Math.max(0,call-1),1)])*6;
@@ -617,23 +619,22 @@
       if(startInnings===s.innings&&kind!=="tests"&&s.balls>=targetBalls)break;
       if(kind==="tests"&&s.totalBalls>=targetBalls)break;
       ball(s.tactic,false);
-      if(s.innings!==startInnings||s.day!==startDay)break;
+      if(s.innings!==startInnings||s.day!==startDay||kind==="tests"&&dueCall())break;
     }
     s.momentStopCount=call+1;save();render();
   }
   function session() {
     if (kind !== "tests") return;
     const before = s.day;
-    while (!s.done && s.day === before && s.totalBalls < 2700)
-      ball(s.tactic, false);
-    if (!s.done && s.day === before && s.totalBalls < 2700)
-      add(`Close of day ${s.day}.`);
+    while (!s.done && s.day === before && !dueCall()) ball(s.tactic, false);
     save();
     render();
   }
   function quickComplete() {
     let count = 0;
-    while (!s.done && count++ < 6000 && (kind!=="tests"||s.totalBalls<2700)) ball(s.tactic, false);
+    instant = true;
+    while (!s.done && count++ < 6000 && (kind!=="tests"||s.totalBalls<matchEnd())) ball(s.tactic, false);
+    instant = false;
     if (!s.done) {
       if(kind==="tests")finishMatch("Draw",true);
       else{ s.result="Simulation stopped at its safety limit.";s.done=true;add(s.result); }
@@ -641,9 +642,37 @@
     save();
     render();
   }
-  function declare() {
-    if (kind !== "tests" || teamAt(s.innings) !== s.team) return;
-    add(`${s.team} declare at ${s.score[s.innings]}/${s.wickets[s.innings]}.`);
+  // Saves from before weather came have full days of 90 overs.
+  const dayEnds = () => s.dayEnds || [540, 1080, 1620, 2160, 2700], matchEnd = () => dayEnds()[4];
+  // What anyone at the ground would expect is left: rain still to come is not known.
+  function ballsLeft() { return 540 * (6 - s.day) - (s.totalBalls - (dayEnds()[s.day - 2] || 0)); }
+  function tell(text) { s.news = { text: s.news?.at === s.totalBalls ? `${s.news.text} ${text}` : text, at: s.totalBalls }; add(text); }
+  function changeDay() {
+    const ends = dayEnds(), from = s.day;
+    s.day = Math.min(5, 1 + ends.filter((e) => e <= s.totalBalls).length);
+    if (s.day === from && s.totalBalls < ends[4]) return;
+    const notes = [];
+    for (let d = from; d < s.day || (d === 5 && s.totalBalls >= ends[4]); d++) {
+      const lost = 90 - (ends[d - 1] - (ends[d - 2] || 0)) / 6;
+      if (lost >= 90) notes.push(`Day ${d} washed out.`);
+      else if (lost >= 12) notes.push(`Rain took ${lost} overs from day ${d}.`);
+    }
+    if (notes.length) tell(notes.join(" ")); else if (s.day > from) add(`Close of day ${from}.`);
+  }
+  // Called at the end of each over. The computer, Auto and Instant Result declare as often as real captains.
+  // Otherwise you are asked once, when half of all real captains would have declared.
+  let instant = false;
+  function wantsToDeclare(ours, intent) {
+    if (kind !== "tests" || s.innings > 2) return false;
+    const i = s.innings, own = (s.score[i] || 0) + (i === 2 ? s.score[0] || 0 : 0);
+    const chance = E.declares(i, { score: s.score[i], lead: own - (i ? s.score[i === 1 ? 0 : 1] || 0 : 0), left: ballsLeft() / 6, wickets: s.wickets[i] });
+    if (ours && !instant && intent !== "auto") { (s.itch ||= [0, 0, 0])[i] += chance; return false; }
+    return rnd() < chance;
+  }
+  function declare(auto) {
+    if (kind !== "tests" || (!auto && teamAt(s.innings) !== s.team)) return;
+    (s.declared ||= [])[s.innings] = true;
+    tell(`${teamAt(s.innings)} declared at ${s.score[s.innings]}/${s.wickets[s.innings]}.`);
     finishInnings();
   }
   function tournamentOver(){return !!s.done&&!s.nextGroup&&!s.seriesNext&&!(s.stage==="Group stage complete"&&s.qualified)&&!(s.stage==="Semi-final"&&s.round===1);}
@@ -749,7 +778,12 @@
     if(type==="save"&&saveChoices(state,i).length<2)return null;
     return {type,key,bat:batUs};
   }
-  function dueCall(){return kind==="t20"&&s?pendingCall(s,teamAt(s.innings)===s.team,targetFor(s.innings)):null;}
+  function declareCall(){
+    const i=s.innings,key=`${i}:declare`;
+    if(s.done||s.playMode==="instant"||s.tactic==="auto"||teamAt(i)!==s.team||(s.itch?.[i]||0)<.69||s.calls?.[key]!==undefined||s.balls%6)return null;
+    return {type:"declare",key,bat:true};
+  }
+  function dueCall(){return kind==="tests"&&s?declareCall():kind==="t20"&&s?pendingCall(s,teamAt(s.innings)===s.team,targetFor(s.innings)):null;}
   const bowled=(state,i,id)=>state.bowling?.[i]?.find(x=>x.id===id)?.balls||0;
   // Up to four of the best death bowlers who still have two overs to give.
   function saveChoices(state,i){
@@ -761,6 +795,7 @@
   function answer(value){
     const due=dueCall();if(!due||tooSoon())return;
     (s.calls||={})[due.key]=value;savers=[];
+    if(due.type==="declare"){if(value==="declare")declare();if(s.playMode==="moments"){moment();return;}save();render();schedulePlayback();return;}
     if(typeof value==="string"&&value!=="captain"){s.tactic=value;stats(S=>S.match.plan(kind,due.bat?"bat":"bowl",s.tactic));}
     save();
     if(s.playMode==="moments"){moment();return;}
@@ -770,6 +805,10 @@
   const ask=(title,body)=>`<section class="mx-ask" aria-labelledby="callTitle"><h2 id="callTitle">${title}</h2>${body}</section>`;
   function callHTML(due){
     const i=s.innings,plans=list=>`<div class="mx-options">${[...list,['auto','Auto','Game decides']].map(([key,label,hint])=>option(`data-answer="${key}"`,label,hint)).join('')}</div>`;
+    if(due.type==="declare"){
+      const lead=(s.score[i]||0)+(i===2?s.score[0]||0:0)-(i?s.score[i===1?0:1]||0:0),left=Math.ceil(ballsLeft()/6);
+      return ask("Time to declare?",`<p class="mx-saved">${i?`${lead<0?`${-lead} behind`:`Lead ${lead}`}`:`${s.score[i]}/${s.wickets[i]}`} · ${left} overs left in the match</p><div class="mx-options">${option('data-answer="declare"','Declare','Go for the win')}${option('data-answer="bat"','Bat on','Safer, less time')}</div>`);
+    }
     if(due.type==="save"){
       const choices=saveChoices(s,i);savers=savers.filter(id=>choices.some(p=>p.id===id));
       return ask("Who do we save for the last four overs?",`<div class="mx-options mx-savers" role="group" aria-label="Pick two bowlers">${choices.map(p=>option(`data-saver="${p.id}"`,esc(surname(p)),`${E.isSpin(p)?'Spin':'Pace'}${s.showRatings===false?'':` ${p.bwl}`} · ${Math.floor((E.FORMATS.t20.quota-bowled(s,i,p.id))/6)} overs left`,` aria-pressed="${savers.includes(p.id)}"`)).join('')}</div><div class="mx-act mx-confirm"><button type="button" class="mx-main" data-confirm ${savers.length===2?'':'disabled'}>Save two</button><button type="button" class="mx-choice" data-answer="captain">Captain picks</button></div>`);
@@ -808,6 +847,9 @@
       if(legal.length)choice=`<label><select data-call="bowler" aria-label="Bowler for over ${upcoming+1}"><option value="">Over ${upcoming+1}: best bowler</option>${legal.map(p=>{const x=s.bowling[i]?.find(y=>y.id===p.id);return `<option value="${p.id}" ${s.bowler===p.id?'selected':''}>${esc(p.n)} · ${E.isSpin(p)?'spin':'pace'} ${p.bwl} · ${x?`${x.wickets}/${x.runs}`:'0/0'}${quota===Infinity?'':` · ${Math.floor((quota-ballsOf(p.id))/6)} left`}${s.showRatings===false?'':fit(p)}</option>`}).join('')}</select></label>`;
     }
     const skip=`<details class="mx-skip"><summary>Skip ahead</summary><div class="mx-menu"><button type="button" data-over>Next over</button><button type="button" data-moment>Key moment</button>${kind==='tests'?'<button type="button" data-session>Next day / innings</button>':''}${kind==='tests'&&isBatUs?`<button type="button" data-declare ${s.balls===0?'disabled':''}>Declare innings</button>`:''}<button type="button" data-quick>Instant result</button></div></details>`;
+    // Rain and declarations are shown for the next five overs.
+    if(s.news&&s.totalBalls-s.news.at<30)record=`<p class="mx-vs mx-news" role="status">${esc(s.news.text)}</p>`;
+    else if(kind==="tests"&&i===3&&!record)record=`<p class="mx-vs"><b>${Math.ceil(ballsLeft()/6)}</b> overs left to win it or bat out the draw</p>`;
     return `<div class="mx-plans" role="group" aria-label="${isBatUs?'Batting plan':'Bowling plan'}">${plans.map(([key,label,hint])=>`<button type="button" data-plan="${key}" aria-pressed="${current===key}"><b>${label}</b><span>${hint}</span></button>`).join('')}</div>${record}<div class="mx-act">${choice}${skip}</div>`;
   }
   function groundHTML(){
@@ -831,7 +873,7 @@
   const oversOf=balls=>`${Math.floor((balls||0)/6)}.${(balls||0)%6}`;
   // The score bar: who is batting, the score, and the one number that matters now.
   function scoreBar(i,target){
-    if(s.done)return [teamAt(0),teamAt(1)].map((t,k)=>{const played=[k,k+2].filter(n=>s.score[n]!=null);return `<div class="mx-final ${played.length>1?'many':''}"><b>${teamCode(t)}</b><strong>${played.map(n=>`${s.score[n]}/${s.wickets[n]}`).join(' & ')||'–'}</strong></div>`}).join('');
+    if(s.done)return [teamAt(0),teamAt(1)].map((t,k)=>{const played=[k,k+2].filter(n=>s.score[n]!=null);return `<div class="mx-final ${played.length>1?'many':''}"><b>${teamCode(t)}</b><strong>${played.map(n=>`${s.score[n]}/${s.wickets[n]}${s.declared?.[n]?'d':''}`).join(' & ')||'–'}</strong></div>`}).join('');
     const runs=s.score[i]??0,left=limit*6-s.balls,lead=kind==="tests"?[0,2].reduce((n,k)=>n+(s.score[k]||0),0)-(s.score[1]||0):0;
     const [label,value]=target!==null?["Need",kind==="tests"?`${Math.max(0,target-runs)}`:`${Math.max(0,target-runs)} off ${left}`]:kind!=="tests"?["Run rate",s.balls?(6*runs/s.balls).toFixed(2):"0.00"]:i===0?["Day",`${s.day} of 5`]:i===1?[lead>=0?"Trail by":"Lead by",Math.abs(lead)]:[lead>=0?"Lead by":"Trail by",Math.abs(lead)];
     return `<div class="mx-team">${teamCode(teamAt(i))}</div><div class="mx-runs"><strong>${runs}/${s.wickets[i]??0}</strong><span>${oversOf(s.inningsBalls?.[i])} ov</span></div><div class="mx-need"><small>${label}</small><b>${value}</b></div>`;
@@ -863,9 +905,9 @@
     const titleNode=document.querySelector("#title"),roundNode=document.querySelector("#round"),hintNode=document.querySelector("#hint"),progressNode=document.querySelector("#progress");
     if(titleNode)titleNode.innerHTML=heroTitle;
     if(roundNode)roundNode.textContent=heroRound;
-    if(hintNode)hintNode.textContent=!s?`${line} · Ratings come from real career records.`:!s.draftReady?`One keeper, five bowlers and at most four guests`:s.done?s.result:(kind==="tests"?`Day ${s.day} of 5 · two innings each · Declaration and draw remain in your hands.`:`${limit} overs · batting positions and bowling rotation matter`);
+    if(hintNode)hintNode.textContent=!s?`${line} · Ratings come from real career records.`:!s.draftReady?`One keeper, five bowlers and at most four guests`:s.done?s.result:(kind==="tests"?`Day ${s.day} of 5 · two innings each · Rain can take time away.`:`${limit} overs · batting positions and bowling rotation matter`);
     if(progressNode)progressNode.innerHTML=!s?"":!s.draftReady?Array.from({length:11},(_,j)=>`<i class="${j<s.picks.length?'done':j===s.picks.length?'now':''}"></i>`).join(""):Array.from({length:kind==="tests"?3:5},(_,j)=>`<i class="${j<=s.round?'done':''}"></i>`).join("");
-    const matchContext=document.querySelector("#matchContext");if(matchContext)matchContext.innerHTML=s?`${groundOf()?`<i class="mx-wide">${esc(s.stage)} · ${esc(groundOf().name)}, </i>${esc(groundOf().city.split(',')[0])}`:esc(s.stage)} · ${s.done?'FULL TIME':kind==='tests'?`Day ${s.day} of 5 · Innings ${s.innings+1}`:`Innings ${s.innings+1}`}`:"";
+    const matchContext=document.querySelector("#matchContext");if(matchContext)matchContext.innerHTML=s?`${groundOf()?`<i class="mx-wide">${esc(s.stage)} · ${esc(groundOf().name)}, </i>${esc(groundOf().city.split(',')[0])}`:esc(s.stage)} · ${s.done?'FULL TIME':kind==='tests'?s.innings===3?`Day ${s.day} · ${Math.ceil(ballsLeft()/6)} overs left`:`Day ${s.day} of 5 · Innings ${s.innings+1}`:`Innings ${s.innings+1}`}`:"";
     if (!s || !s.draftReady) {
       app.innerHTML = s ? draftHTML() : countryHTML();
       view.flip = false;
