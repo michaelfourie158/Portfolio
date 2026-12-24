@@ -9,10 +9,10 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 
 ## Where things stand
 - `main` is the live site. It has everything built so far, published and checked on 23 December, including the SA20 screens, the leaderboard fix and analytics.
-- Start new work on a fresh branch from `claude/cricket-real-stats` (once published, same as `main`, plus the latest notes).
+- Start new work on a fresh branch from `claude/cricket-real-stats` (same as `main`, plus the latest notes).
 
 ## Next step
-"A feel for each format": ODI, building an innings. T20 is done. See Handover notes.
+Michael's order (24 December): **real match-ups** (each batter against spin and pace, from ball-by-ball data, on branch `claude/cricket-matchups`), then **batters settling in, in all formats**, based on real data (this replaces "ODI: building an innings"). After that, ideas he has not picked yet: tune scores to real ones (T20 first innings since 2015 average 172, ours about 157; ODI 274, ours about 257) and real grounds.
 
 - **Published 24 December, checked on the live site**: SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
 
@@ -25,7 +25,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 ## 2. One shared engine (published 23 December 2026)
 - [x] 160 legends with separate batting and bowling ratings (`cricket/players.js`)
 - [x] SA20-style draft, at most four guests from other countries
-- [~] Ratings from real career records, separate for each format (built 24 December on `claude/cricket-real-stats`, not published yet)
+- [x] Ratings from real career records, separate for each format (published 24 December)
 - [x] Toss, pitch types, bowling plans and choosing the next batter (`cricket/engine.js`)
 - [x] Balance the tactics in every format
 - [x] Check it on phone and desktop
