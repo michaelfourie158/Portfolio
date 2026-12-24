@@ -72,7 +72,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] A "Page not found" page (`404.html`). Wrong addresses used to show the homepage.
 - [x] Project notes and tests can no longer be opened on the site (`_redirects`)
 - [x] 404 page and redirects checked on the live site (they only work on Cloudflare)
-- [~] T20, ODI, Tests and the cricket home page work offline (`cricket/sw.js`, `cricket/offline.js`; built 24 December on `claude/cricket-offline`, not published yet)
+- [x] T20, ODI, Tests and the cricket home page work offline (`cricket/sw.js`, `cricket/offline.js`; published 24 December 2026, checked on the live site)
 - [ ] Speed and accessibility check on a real phone
 
 ## Analytics (published 23 December 2026)
