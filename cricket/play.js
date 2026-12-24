@@ -138,7 +138,7 @@
       showRatings: true,
       draftReady: false,
       seed: Math.floor(Math.random() * 2147483647),
-      v: 2,
+      v: 3,
       draftSeed: Math.floor(Math.random() * 2147483647),
       draft: freshDraft(),
     };
@@ -169,8 +169,10 @@
   // Saves from before the shared engine used other player records. Keep the team and
   // tournament, match players by name and replay only the match that was in progress.
   function migrate() {
-    if (!s || s.v === 2) return;
-    s.v = 2; s.draftSeed ??= s.seed || 1; s.draft ??= freshDraft();
+    if (!s || s.v === 3) return;
+    // Version 3 brought real career records. A season under way keeps its team; an unfinished draft starts again.
+    if (s.v === 2) { s.v = 3; if (!s.draftReady) newState(s.team); return; }
+    s.v = 3; s.draftSeed ??= s.seed || 1; s.draft ??= freshDraft();
     if (!s.picks.length) return;
     if (!s.draftReady) { newState(s.team); return; }
     const captain = s.picks.find(p => p.id === Number(s.captain))?.n;
@@ -239,7 +241,7 @@
   const kits={"South Africa":["#0b6b45","#f2c230"],India:["#1769aa","#ffb066"],Australia:["#c99700","#0b3d2a"],England:["#173b74","#ff8a80"],"New Zealand":["#1c2226","#ffffff"],Pakistan:["#0f6b3c","#f4e9b0"],"Sri Lanka":["#1d4f9c","#f5c52b"],"West Indies":["#7a1f35","#f5c52b"]};
   // Opponents rotate early on and are at full strength for the final.
   function restCount(){return kind==="tests"?Math.max(0,3-(s.round||0)):s.stage==="Final"?0:s.stage==="Semi-final"?2:4;}
-  function reserve(country,role,n){return {id:9000+n,n:`${country} reserve ${n}`,country,role,ov:58,rating:58,bat:role==="BWL"?25:64,bwl:role==="BWL"?66:null,power:55,eco:role==="BWL"?66:null,field:60,style:role==="BWL"?"Right arm fast":null,tags:"",phase:[[0,0],[0,0],[0,0]],local:false};}
+  function reserve(country,role,n){return {id:-n,n:`${country} reserve ${n}`,country,role,ov:58,rating:58,bat:role==="BWL"?25:64,bwl:role==="BWL"?66:null,power:55,eco:role==="BWL"?66:null,field:60,style:role==="BWL"?"Right arm fast":null,tags:"",phase:[[0,0],[0,0],[0,0]],local:false};}
   function nationalXI(country){
     const drafted=new Set((s?.picks||[]).map(p=>p.n));
     let squad=pool().filter(p=>p.country===country&&!drafted.has(p.n)).sort((a,b)=>b.ov-a.ov);
@@ -293,7 +295,8 @@
   function roster() { return Array.from({ length: 11 }, (_, i) => s.picks.find(p => p.slot === i + 1) || null); }
   function validPick(p, slot) { return D.slotsFor(pool(), roster(), p, {}).includes(slot - 1); }
   function guests() { return s.picks.filter(p => p.country !== s.team).length; }
-  function preferred(p) { return p.role === "BWL" ? [8, 11] : /D/.test(p.tags || "") && !/O|A/.test(p.tags) ? [5, 7] : p.role === "AR" ? [5, 7] : /O/.test(p.tags || "") ? [1, 2] : [3, 5]; }
+  // The places around where they usually batted. The tags are from saves made before the real records.
+  function preferred(p) { if (p.usual) return [Math.max(1, p.usual - 1), Math.min(11, p.usual + 1)]; return p.role === "BWL" ? [8, 11] : /D/.test(p.tags || "") && !/O|A/.test(p.tags) ? [5, 7] : p.role === "AR" ? [5, 7] : /O/.test(p.tags || "") ? [1, 2] : [3, 5]; }
   function openSlots() { return roster().map((x, i) => x ? 0 : i + 1).filter(Boolean); }
   function shown() { return s.offers.find(p => p.id === view.id) || s.offers[0]; }
   function shownSlot(p) { return view.slot && openSlots().includes(view.slot) ? view.slot : bestSlot(p); }
@@ -334,10 +337,19 @@
   function look(p){const t=s.showRatings===false||s.draft?.hidden?null:D.tierOf(p).key;return !t?["hidden","Mystery"]:t==="icon"?["legend","Legend"]:t==="elite"||t==="star"?["star","Star"]:["pro","Pro"]}
   function surname(p){return p.n.match(/ ((?:de|du) .+)$/i)?.[1]||p.n.split(" ").at(-1)}
   function pictureSwitch(){return art?`<div class="dx-switch" role="group" aria-label="Player pictures">${[["cartoon","Cartoon"],["photos","Photos"]].map(([k,t])=>`<button type="button" data-pictures="${k}" aria-pressed="${art.mode()===k}">${t}</button>`).join("")}</div>`:""}
+  const whole=n=>Math.round(n).toLocaleString("en-US");
+  // The player's real record in this format, in one line.
+  function record(p){
+    const c=p.career;if(!c)return "";
+    const runs=`${whole(c.runs)} runs${c.average?` at ${c.average.toFixed(1)}`:""}`,wickets=`${c.wickets} ${p.role==="AR"?"wkts":"wickets"}${c.bowlingAverage?` at ${c.bowlingAverage.toFixed(1)}`:""}`;
+    const parts=p.role==="AR"?[runs,wickets]:p.role==="BWL"?[wickets,`${c.economy.toFixed(1)} an over`]:[runs,kind==="tests"?`${c.hundreds} hundred${c.hundreds===1?"":"s"}`:`strike rate ${Math.round(c.strikeRate)}`];
+    return parts.join(" · ");
+  }
+  function played(p){const c=p.career;return c?`${c.matches} ${{t20:"T20Is",odi:"ODIs",tests:"Tests"}[kind]}, ${c.from===c.to?c.from:`${c.from}–${c.to}`}`:""}
   function bigCard(p){
-    const [tier,label]=look(p),hidden=tier==="hidden",photo=art?.mode()==="photos"&&photoOf(p),traits=hidden?[]:D.traitsOf(p).map(t=>t.label).filter(t=>!/all-rounder/i.test(t)).slice(0,2);
+    const [tier,label]=look(p),hidden=tier==="hidden",photo=art?.mode()==="photos"&&photoOf(p),traits=hidden?[]:D.traitsOf(p).map(t=>t.label).filter(t=>!/all-rounder/i.test(t)).slice(0,1);
     const stats=[["BAT",p.bat],...(p.bwl===null?[["PWR",p.power]]:[["BWL",p.bwl],["ECO",p.eco]])];
-    return `<article class="dx-card${view.flip?" dx-flip":""}" data-tier="${tier}"><div class="dx-front"><div class="dx-art${photo?" dx-has-photo":""}">${picture(p,"idle")}<span class="dx-ov"><b>${hidden?"?":p.ov}</b>${teamCode(p.country)}</span><span class="dx-tier">${label}</span>${photo?.source?`<a class="dx-credit" href="${esc(photo.source)}" target="_blank" rel="noopener noreferrer">Photo credit</a>`:""}</div><div class="dx-info"><h2>${esc(p.n)}</h2><p class="dx-stats">${hidden?"Ratings hidden":stats.map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join("")}</p><p class="dx-note">${esc([roleName[p.role],...traits].join(" · "))}</p></div></div><div class="dx-back" aria-hidden="true"><i></i></div></article>`;
+    return `<article class="dx-card${view.flip?" dx-flip":""}" data-tier="${tier}"><div class="dx-front"><div class="dx-art${photo?" dx-has-photo":""}">${picture(p,"idle")}<span class="dx-ov"><b>${hidden?"?":p.ov}</b>${teamCode(p.country)}</span><span class="dx-tier">${label}</span>${photo?.source?`<a class="dx-credit" href="${esc(photo.source)}" target="_blank" rel="noopener noreferrer">Photo credit</a>`:""}</div><div class="dx-info"><h2>${esc(p.n)}</h2><p class="dx-stats">${hidden?"Ratings hidden":stats.map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join("")}</p><p class="dx-note">${esc([roleName[p.role],...(hidden?[]:[played(p)||traits[0]||""])].filter(Boolean).join(" · "))}</p>${hidden||!p.career?"":`<p class="dx-real">${esc(record(p))}</p>`}</div></div><div class="dx-back" aria-hidden="true"><i></i></div></article>`;
   }
   function draftHTML() {
     if(s.picks.length===11)return readyHTML();
@@ -362,7 +374,8 @@
     dlg.addEventListener("cancel",()=>dlg.remove());app.append(dlg);dlg.showModal();
   }
   function closeDialog(){document.querySelector(".dx-dialog")?.remove?.()}
-  function menuDialog(){track("menu");const season=!!(s.draftReady&&s.dashboard);openDialog("draftMenu",`<h2>Menu</h2><button type="button" data-rating-toggle>${s.showRatings===false?"Show ratings":"Hide ratings"}</button><button type="button" data-restart>Start again</button><a href="/cricket/">All cricket games</a><a href="/cricket/privacy/">Privacy and counting</a><p class="dx-offline" data-offline role="status">${globalThis.CricketOffline?.text()||""}</p><button type="button" class="dx-close" data-close>Back to the ${season?"season":"draft"}</button>`)}
+  function menuDialog(){track("menu");const season=!!(s.draftReady&&s.dashboard);openDialog("draftMenu",`<h2>Menu</h2><button type="button" data-rating-toggle>${s.showRatings===false?"Show ratings":"Hide ratings"}</button><button type="button" data-restart>Start again</button><a href="/cricket/">All cricket games</a><button type="button" data-how-rated>How ratings work</button><a href="/cricket/privacy/">Privacy and counting</a><p class="dx-offline" data-offline role="status">${globalThis.CricketOffline?.text()||""}</p><button type="button" class="dx-close" data-close>Back to the ${season?"season":"draft"}</button>`)}
+  function ratingsDialog(){closeDialog();const f={t20:"T20 internationals",odi:"one-day internationals",tests:"Test matches"}[kind];openDialog("ratingsInfo",`<h2>How ratings work</h2><p>Every rating is worked out from real career records in ${f}. A player needs at least five matches in the format to be in this game.</p><p><b>Batting</b> compares runs per dismissal${kind==="tests"?"":" and scoring speed"} with what was normal in those years, for that place in the order.</p><p><b>Bowling</b> does the same with runs conceded and wickets.</p><p><b>Power</b> is scoring speed and sixes. <b>Economy</b> is runs conceded an over.</p><p>Short careers are pulled towards an ordinary record, because a few good games prove less. Keeping and captaincy don't count.</p><p>Records from Cricsheet and published scorecards, up to December 2026. These are unofficial game ratings.</p><button type="button" class="dx-close" data-close>Close</button>`)}
   function redrawDialog(){const p=shown();openDialog("redrawMenu",`<h2>Redraw</h2><p>You have ${s.rerolls} left for the whole draft.</p><button type="button" data-redraw>All five cards<small>Uses 1</small></button><button type="button" data-hold-redraw ${s.rerolls<2?"disabled":""}>Keep ${esc(p.n)}<small>Redraws the other four. Uses 2</small></button><button type="button" class="dx-close" data-close>Cancel</button>`)}
   function teamSheet(canMove){
     return `<ol class="dx-list sx-xi">${roster().map((p,j)=>p?`<li><i>${j+1}</i><span class="dx-face">${picture(p)}</span><span class="dx-who"><b>${esc(p.n)}${Number(s.captain)===p.id?' <span class="sx-cap" title="Captain">C</span>':''}</b><small>${esc(roleName[p.role])}${p.country===s.team?'':` · ${teamCode(p.country)} guest`}</small></span>${s.showRatings!==false?`<strong>${p.ov}</strong>`:''}${canMove?`<button type="button" data-move="${j+1},-1" aria-label="Move ${esc(p.n)} up" ${j?'':'disabled'}>▲</button><button type="button" data-move="${j+1},1" aria-label="Move ${esc(p.n)} down" ${j<10?'':'disabled'}>▼</button>`:''}</li>`:'').join('')}</ol>${canMove?'<p class="sx-hint">Use the arrows to change your batting order before the match starts.</p>':''}`;
@@ -824,7 +837,7 @@
     const titleNode=document.querySelector("#title"),roundNode=document.querySelector("#round"),hintNode=document.querySelector("#hint"),progressNode=document.querySelector("#progress");
     if(titleNode)titleNode.innerHTML=heroTitle;
     if(roundNode)roundNode.textContent=heroRound;
-    if(hintNode)hintNode.textContent=!s?`${line} · Historical fantasy squads; ratings are game values.`:!s.draftReady?`One keeper, five bowlers and at most four guests`:s.done?s.result:(kind==="tests"?`Day ${s.day} of 5 · two innings each · Declaration and draw remain in your hands.`:`${limit} overs · batting positions and bowling rotation matter`);
+    if(hintNode)hintNode.textContent=!s?`${line} · Ratings come from real career records.`:!s.draftReady?`One keeper, five bowlers and at most four guests`:s.done?s.result:(kind==="tests"?`Day ${s.day} of 5 · two innings each · Declaration and draw remain in your hands.`:`${limit} overs · batting positions and bowling rotation matter`);
     if(progressNode)progressNode.innerHTML=!s?"":!s.draftReady?Array.from({length:11},(_,j)=>`<i class="${j<s.picks.length?'done':j===s.picks.length?'now':''}"></i>`).join(""):Array.from({length:kind==="tests"?3:5},(_,j)=>`<i class="${j<=s.round?'done':''}"></i>`).join("");
     const matchContext=document.querySelector("#matchContext");if(matchContext)matchContext.textContent=s?`${s.stage} · ${s.done?'FULL TIME':kind==='tests'?`Day ${s.day} of 5 · Innings ${s.innings+1}`:`Innings ${s.innings+1}`}`:"";
     if (!s || !s.draftReady) {
@@ -888,6 +901,7 @@
     const step=e.target.closest("[data-slot-by]");if(step){const open=openSlots(),at=open.indexOf(shownSlot(shown()))+Number(step.dataset.slotBy);if(open[at]){view.slot=open[at];render();}return;}
     const pictures=e.target.closest("[data-pictures]");if(pictures){art?.setMode(pictures.dataset.pictures);if(pictures.dataset.pictures)track("pictures",{mode:pictures.dataset.pictures});render();return;}
     if(e.target.closest("[data-menu]")){menuDialog();return;}
+    if(e.target.closest("[data-how-rated]")){ratingsDialog();return;}
     if(e.target.closest("[data-redraw-open]")){redrawDialog();return;}
     if(e.target.closest("[data-close]")){closeDialog();return;}
     if(e.target.closest("[data-redraw]")){redraw();return;}

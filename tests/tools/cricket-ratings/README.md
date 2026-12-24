@@ -1,0 +1,26 @@
+# Player ratings from real records
+
+`cricket/players.js` is made by these scripts. Nothing in it is chosen by hand except the wording of names and which 160 legends are kept (`legends.json`).
+
+## Data
+- Cricsheet ball-by-ball files (`tests_male`, `odis_male`, `t20s_male` JSON zips) and `register/people.csv`, from cricsheet.org. Downloaded 24 December 2026.
+- Scorecards for every Test (1877 on), ODI (1971 on) and T20I to 2023: `bhuvaneshprasad/{test-cricket-dataset-1877-2014,odi-cricket-dataset-1971-2014,t20i-cricket-dataset-2005-2014}` on Hugging Face. They name no licence, so only career totals go in the repo.
+- Both use Cricinfo match and player numbers. Each match is counted once: the scorecard if there is one, otherwise Cricsheet.
+
+## Steps
+Put the zips and `people.csv` in one folder with these files, and the scorecards in `hf/` (see the names in `3-careers.py`). Then, in that folder:
+1. `python3 2-balls.py tests_male` (and `odis_male`, `t20s_male`)
+2. `python3 3-careers.py` joins everything into careers
+3. `python3 rate.py` compares each career with its era
+4. `python3 5-squads.py` picks 20 players a country for each format
+5. `python3 6-ratings.py`, then `python3 7-export.py`, whose `data.txt` goes between the rows in `players.js`
+`check-wikipedia.py` compares matches, runs and wickets with Wikipedia. Keep its long pauses: Wikipedia limits us.
+
+## Rules
+- In a format's list only with five or more official matches in it. Places left open go to the best rated others (20 T20Is, 40 ODIs or 20 Tests at least).
+- Normal = the average over nearby years for the same batting place, mixed half and half with all of places 1 to 7. Bowling compares with all bowlers of those years.
+- Weights are in `WT` in `rate.py`: average and strike rate for batting, economy and wicket rate for bowling. Tests use only average, plus a touch of strike rate.
+- Short careers get a few par innings or wickets added (`PRI`).
+- The spread of ratings is matched to what the match engine was balanced for, so the engine did not change.
+- Stage-of-innings edges come from ball-by-ball data, so players from before about 2002 have none.
+- Strike rates use only innings where balls were recorded. That covers at least 95% of runs for every ODI and T20I player here; 16 older Test players have gaps, and the Test card doesn't show strike rate.

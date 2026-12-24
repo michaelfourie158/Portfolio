@@ -40,7 +40,7 @@
     { bat: { attack: [1.6, 0.95, 1.35, 1.75], defend: [0.62, 1.04, 0.65, 0.6] }, bowl: { pressure: [1, 0.95, 1.45, 1.4], contain: [0.88, 1.06, 0.85, 0.82] } },
   ];
   // How well a bowler lands yorkers: from -1 (badly) to 1 (very well).
-  const yorker = (p) => clamp(((p?.bwl ?? 60) - 85) / 10 + ((p?.phase?.[2]?.[1] || 0) > 0 ? 0.35 : 0), -1, 1);
+  const yorker = (p) => clamp(((p?.bwl ?? 60) - 85) / 10 + ((p?.phase?.[2]?.[1] || 0) >= 0.008 ? 0.35 : 0), -1, 1);
   function t20Plan(side, plan, phase, faced, bowler) {
     let m = T20_PHASES[phase][side][plan];
     if (!m) return [1, 1, 1, 1];

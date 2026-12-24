@@ -45,7 +45,8 @@ body.drafting>main.wrap{width:auto;max-width:none;margin:0;padding:0}
 .dx-stats{display:flex;gap:14px;align-items:baseline;min-height:29px}
 .dx-stats span{font-size:13px}
 .dx-stats b{font:var(--display);font-size:25px;color:var(--num)}
-.dx-note{min-height:36px;font-size:14px}
+.dx-note,.dx-real{overflow:hidden;font-size:14px;white-space:nowrap;text-overflow:ellipsis}
+.dx-real{font-weight:700}
 .dx-hand{align-self:stretch;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:470px;width:100%;margin:0 auto;padding-top:6px}
 .dx .dx-hand button{min-width:0;padding:5px 2px 6px;border:3px solid var(--edge);background:var(--face);transition:transform .15s}
 .dx-hand b,.dx-hand span,.dx-hand small{display:block}
