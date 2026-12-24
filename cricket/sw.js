@@ -9,12 +9,17 @@ const FILE = /^\/cricket\/[^?#]+\.(?:js|css|svg|png|webp|woff2|webmanifest)$/, P
 const htmlFiles = (html) => [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']?(\/cricket\/[^"'\s>]+)/g)].map((m) => m[1]).filter((p) => FILE.test(p.split("?")[0]));
 const cssFiles = (css) => [...css.matchAll(/url\(["']?(\/cricket\/[^"')]+)/g)].map((m) => m[1]).filter((p) => FILE.test(p.split("?")[0]));
 
+// Cloudflare adds its own script, with a new code each time, to every page it serves. Ignore it, or every visit looks like an update.
+const clean = (html) => html.replace(/<script>(?:(?!<\/script>)[\s\S])*\/cdn-cgi\/(?:(?!<\/script>)[\s\S])*<\/script>/g, "");
+
 async function get(path) {
   const response = await fetch(same(path), { cache: "no-cache", credentials: "same-origin" });
   const type = response.headers.get("content-type") || "";
   // A missing file can come back as an ordinary web page, so check the type as well.
   if (!response.ok || response.redirected || /\.(?!html)\w+$/.test(path.split("?")[0]) === type.includes("text/html")) throw new Error("Could not save " + path);
-  return response;
+  // Read it to the end now: the browser only runs a few downloads at once, and unread ones would block the rest for good.
+  const body = type.includes("text/html") ? clean(await response.text()) : await response.arrayBuffer();
+  return new Response(body, { headers: { "Content-Type": type } });
 }
 
 let running = null;
@@ -52,7 +57,7 @@ async function page(event, path) {
     if (saved && response.status >= 500) return saved;
     if (response.ok && !response.redirected && PAGES.includes(path)) {
       const copy = response.clone();
-      event.waitUntil((async () => { if (!saved || await copy.text() !== await saved.clone().text()) await sync(); })().catch(() => {}));
+      event.waitUntil((async () => { if (!saved || clean(await copy.text()) !== await saved.clone().text()) await sync(); })().catch(() => {}));
     }
     return response;
   });

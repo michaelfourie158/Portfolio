@@ -45,6 +45,13 @@ const serve = () => new Promise((done) => {
       await c.setOffline(false); o.gone = "engine.js"; p.mayBreak = true; o.swap = (f, b) => f === "/cricket/t20/" ? b.toString().replace(/engine\.js\?v=[\w-]+/, "engine.js?v=broken") : b;
       await p.goto(o.base + "/cricket/t20/").catch(() => {}); await p.waitForTimeout(2000); await c.setOffline(true); const q = await open(c, o.base + "/cricket/t20/"); check(await q.locator("[data-team]").count() > 0, "a half-finished update leaves the old game playable offline");
     }),
+    run("live-like", async (o, c) => {
+      // Big files, and Cloudflare adds a different script to every page view.
+      let views = 0; const saves = []; o.swap = (f, b) => { if (f === "/cricket/players.js") saves.push(f); return f.endsWith("/") ? b.toString().replace("</body>", `<script>window.CF="/cdn-cgi/x?${++views}"</script></body>`) : f.endsWith(".js") ? b + "\n/*" + "x".repeat(6e6) + "*/" : b; };
+      const p = await open(c, o.base + "/cricket/"); check(await text(p, READY), "big files are saved");
+      const before = saves.length; await p.reload(); await p.reload(); await p.waitForTimeout(1500); check(saves.length === before, "an unchanged page is not saved again");
+      await c.setOffline(true); await p.goto(o.base + "/cricket/t20/"); check(await p.evaluate(() => !window.CF), "Cloudflare's script is left out of the saved copy");
+    }),
     run("failed", async (o, c) => { o.gone = "players.js"; const p = await c.newPage(); await p.goto(o.base + "/cricket/"); check(await text(p, "Not saved for offline play yet. Open this again with a connection."), "a missing file is reported, not called ready"); o.gone = ""; await p.reload(); check(await text(p, READY), "and it recovers on the next visit"); }),
     run("weak signal", async (o, c) => { let p = await open(c, o.base + "/cricket/t20/"); check(await text(p, READY), "weak signal: saved"); await p.close(); o.delay = 30000; const t = Date.now(); p = await c.newPage(); await p.goto(o.base + "/cricket/t20/", { waitUntil: "domcontentloaded" }); await p.waitForSelector("[data-team]"); const ms = Date.now() - t; check(ms < 7000, `weak signal: opened from the saved copy after ${ms} ms`); }),
     run("sa20", async (o, c) => {

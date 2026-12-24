@@ -117,6 +117,7 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - Two workers: `sa20/sw.js` for SA20 (with a file list to keep up to date) and `cricket/sw.js` for the home page, T20, ODI, Tests, privacy and photo credits. The second has no list: it saves whatever those pages load, and saves again when a page's HTML changes. So always bump `?v=` when a file changes, or players keep the old one.
 - Opening any one of those pages saves them all (under 1 MB). Photos are saved as they are seen; missing ones show the cartoon. SA20 must be opened once itself. The dashboard and `/api/` are never saved.
 - On a weak signal the saved copy opens after 4 seconds. An update that can't be fetched in full leaves the old copy in place.
+- Every download is read to the end straight away. Without that, the browser's limit on open downloads blocks the rest for good, which only showed on the live site, never locally. So always run the check below on the live address after publishing too.
 - Check with `node tests/tools/cricket-offline-check.js [screenshots] [site]`. Untested on a real phone and in Safari.
 
 ### Photos
