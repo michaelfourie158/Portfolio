@@ -55,7 +55,6 @@ body:is(.drafting,.season-dashboard):not(.nopicks):not(.show-offline) .offline-s
 .sx-top h1{overflow-wrap:anywhere}
 .sx .sa-track{gap:3px}
 .sx .sa-track b{font-size:13px}
-.sx-side .toon-frame .toon-photo{object-position:50% 10%}
 .sx-side .toon-frame:has(.toon-photo) .toon{visibility:hidden}
 .sx .sx-codes{margin-top:2px}
 .sx .sx-toss{margin-bottom:2px}

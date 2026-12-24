@@ -60,7 +60,9 @@ Real match-ups, settling in, real scores and real grounds are live. Nothing pick
 - [x] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (published 24 December)
 - [x] Batters settle in, in every format, from real records (published 24 December; replaces "ODI: building an innings")
 - [x] Tune scores to real ones, including a Test pitch that wears (published 24 December)
-- [~] Test draws: rain, declarations and batting for the draw (built 24 December on `claude/cricket-test-draws`, not published yet)
+- [~] Player photos on the season screens show the whole head and shoulders (built 24 December on `claude/cricket-photo-crop`, not published yet)
+- [ ] Replace what is still made up (checked 24 December; suggested, Michael has not picked it yet). T20, ODI and Tests: other teams' group results are random (45/45/10), a Super Over adds up random numbers instead of playing six balls, opponents rest up to four of their best players to keep the games winnable, no stumpings, byes or leg byes, how batters get out is a fixed split for every format (real lbw: T20 6.5%, ODI 9.6%, Tests 15.5%), a random fielder takes each catch, no follow-on, tactic effects are chosen. SA20: pitch figures per ground and tactic effects are chosen, no stumpings, run outs 10% (real 5%), no real match-ups or settling in
+- [x] Test draws: rain, declarations and batting for the draw (published 24 December)
 - [x] Real grounds, with their own look (published 24 December)
 - [ ] Tests: wearing pitch, new ball and follow-on
 
@@ -153,6 +155,9 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 ### Test draws
 - `testDays` (time lost to weather, by country) and `declares` (when captains declare) in `engine.js` are fitted to real Tests since 2010 by `weather.py` and `declare.py` in `tests/tools/cricket-ratings`. Simulated: about 10% draws (real 14%), 30% of third innings declared (real 30%), 319 overs a match (real 310).
 - The computer, Auto and Instant Result declare by themselves. Otherwise the player is asked once an innings, when half of real captains would have declared. There is no follow-on yet; real captains enforce it in about 4 of 10 chances.
+
+### SA20 against real SA20
+- Measured 24 December: first innings 169 on average with a spread of 36 (real 166.5 and 38), chases won 44% (real 46%). Changing its engine also means changing the leaderboard server copy and starting a new Daily engine version.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.
