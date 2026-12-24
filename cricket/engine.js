@@ -56,6 +56,19 @@
     { key: 'dry', label: 'Dry pitch', note: 'Helps spinners.', edge: -0.01, pace: -0.03, spin: 0.08, bat: true },
   ];
   const isSpin = (p) => /spin/i.test(p?.style || '');
+  const bowlingKind = (p) => { const s = (p?.style || '').toLowerCase(); return /orthodox/.test(s) ? 'orth' : /wrist/.test(s) ? 'wrist' : /leg/.test(s) ? 'leg' : /spin/.test(s) ? 'off' : /^left/.test(s) ? 'l' : 'r'; };
+  // How this batter's hand and own record change things against this bowler, from real ball-by-ball records.
+  // run: scoring speed, out: chance of getting out. Both are logarithms: 0.1 is about 10% more.
+  function matchup(format, batter, bowler) {
+    if (!batter || !bowler) return { run: 0, out: 0 };
+    const hand = root.CricketPlayers?.hands?.[format]?.[bowlingKind(bowler)]?.[batter.hand] || [0, 0], own = batter.vs || [0, 0, 0, 0], k = isSpin(bowler) ? 0 : 1;
+    return { run: hand[0] + own[k], out: hand[1] + own[k + 2] };
+  }
+  // The same for a bowler against the batters at the crease: above 0 is good for the bowler.
+  function suits(format, bowler, batters) {
+    const list = (batters || []).filter(Boolean);
+    return list.length ? list.reduce((n, b) => { const m = matchup(format, b, bowler); return n - m.run + m.out * (format === 'tests' ? 1 : 0.5); }, 0) / list.length : 0;
+  }
   const canBowl = (p) => p?.role === 'BWL' || p?.role === 'AR';
   const phaseOf = (format, over) => format === 't20' ? (over < 6 ? 0 : over < 16 ? 1 : 2) : format === 'odi' ? (over < 10 ? 0 : over < 40 ? 1 : 2) : 1;
 
@@ -80,9 +93,11 @@
     let six = f.six[phase] * Math.exp(1.8 * edge + hitting * 1.3) * (bp[3] ?? bp[0]) * (wp[3] ?? wp[0]);
     let four = f.four[phase] * Math.exp(1.1 * edge + hitting * 0.35) * bp[0] * wp[0];
     let two = f.two[phase], single = f.single[phase] * Math.exp(0.35 * edge) * bp[1] * wp[1], three = 0.006;
+    const match = matchup(format, batter, bowler), faster = Math.exp(1.25 * match.run);
+    six *= faster; four *= faster; single *= Math.exp(0.55 * match.run);
     const scale = Math.min(1, 0.95 / (six + four + two + single + three));
     six *= scale; four *= scale; two *= scale; single *= scale; three *= scale;
-    return { risk: clamp(f.risk[phase] * Math.exp(-f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
+    return { risk: clamp(f.risk[phase] * Math.exp(match.out - f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
   }
 
   // Plays one delivery. `rnd` returns numbers in [0, 1).
@@ -136,7 +151,8 @@
     return safe.length ? safe : open.length ? open : legal;
   }
   // saved: optional ids of two bowlers held for the death (T20), with all: every bowler in the side.
-  function chooseBowler(format, legal, ballsOf, over, pitch, rnd, saved, all) {
+  // batters: the two at the crease, so the captain can pick a good match-up.
+  function chooseBowler(format, legal, ballsOf, over, pitch, rnd, saved, all, batters) {
     if (format === 't20' && saved?.length) legal = holdBack(legal, all || legal, ballsOf, over, saved);
     const phase = phaseOf(format, over);
     let best = null, top = -Infinity;
@@ -144,6 +160,7 @@
       const spin = isSpin(p), opening = format === 'tests' && over < 12;
       let value = p.bwl + rnd() * 10 - ballsOf(p.id) * (format === 't20' ? 0.14 : format === 'odi' ? 0.12 : 0.1);
       value += (p.phase?.[phase]?.[1] || 0) * 90 + (pitch ? (spin ? pitch.spin : pitch.pace) * 90 : 0);
+      value += suits(format, p, batters) * 100;
       if (spin && (phase === 0 || opening)) value -= 12;
       // Save a death specialist's overs for the end.
       if (phase === 1 && p.phase?.[2]?.[1] && ballsOf(p.id) >= FORMATS[format].quota / 2) value -= 14;
@@ -189,5 +206,5 @@
     const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = 6.3;
     return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
   }
-  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl });
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

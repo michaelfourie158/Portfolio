@@ -14,7 +14,9 @@ Put the zips and `people.csv` in one folder with these files, and the scorecards
 2. `python3 3-careers.py` joins everything into careers
 3. `python3 rate.py` compares each career with its era
 4. `python3 5-squads.py` picks 20 players a country for each format (24 for T20)
-5. `python3 6-ratings.py`, then `python3 7-export.py`, whose `data.txt` goes between the rows in `players.js`
+5. `python3 6-ratings.py`
+6. `python3 matchups.py <file>` for every zip above, then `python3 vs.py` (match-ups)
+7. `python3 7-export.py`: `data.txt` goes between the rows in `players.js`, `hands.txt` between the hands
 `check-sources.py` compares the two sources match by match. On 24 December 2026 they had 33,081 player-matches in common and disagreed in 16, mostly by one run. It also compares finished careers with a small separate table (`final_data.csv` from the Hugging Face space `corvo7/Cricket_Info_`, saved as `career-table.csv`): of players whose last match was by 2022, 4 differ, by up to one match. Wikipedia limits automated reading, so it was not used as a check.
 
 ## Rules
@@ -28,3 +30,9 @@ Put the zips and `people.csv` in one folder with these files, and the scorecards
 - The spread of ratings is matched to what the match engine was balanced for, so the engine did not change.
 - Stage-of-innings edges come from ball-by-ball data, so players from before about 2002 have none.
 - Strike rates use only innings where balls were recorded. That covers at least 95% of runs for every ODI and T20I player here; 16 older Test players have gaps, and the Test card doesn't show strike rate.
+
+## Match-ups
+- Balls from bowlers whose type is unknown are left out (2-3% in Tests and ODIs, more in domestic leagues).
+- Checked by comparing a batter's record in one set of years with another. Scoring speed against spin or pace repeats (correlation 0.4 to 0.5). How often they get out to one type hardly does (0.03 in T20, 0.19 in Tests). So each is shrunk by how much of it is real.
+- Left- and right-handers against each kind of bowling comes from about 3.2 million balls. Slow left-arm in T20: right-handers strike at 111, left-handers at 132.
+- The effects are used at their real size. They are strong for one batter and bowler, but worth only about a run in a whole T20 innings.

@@ -29,3 +29,17 @@ test("a name is the same person in every format", () => {
   const ids = new Map();
   for (const f of FORMATS) for (const p of CricketPlayers.build(f)) { assert.equal(ids.get(p.n) ?? p.id, p.id, p.n); ids.set(p.n, p.id); }
 });
+test("match-ups follow the real records", () => {
+  require("../cricket/engine.js");
+  const E = CricketEngine, m = (f, bat, bowl) => E.matchup(f, find(f, bat), find(f, bowl));
+  // Slow left-arm turns into a left-hander and away from a right-hander; off-spin is the other way round.
+  assert.ok(m("t20", "David Warner", "Axar Patel").run > m("t20", "David Warner", "Ravichandran Ashwin").run + 0.1);
+  assert.ok(m("t20", "Heinrich Klaasen", "Adil Rashid").run > 0 && m("t20", "Faf du Plessis", "Adil Rashid").run < 0);
+  assert.ok(m("tests", "Rahul Dravid", "Shane Warne").run > m("tests", "Rahul Dravid", "Glenn McGrath").run);
+  for (const f of FORMATS) for (const p of CricketPlayers.build(f)) {
+    assert.match(p.hand, /^[RL]$/, p.n);
+    if (p.vs) for (const v of p.vs) assert.ok(Math.abs(v) < 0.4, `${p.n} ${f}`);
+  }
+  // Nothing known: no effect. Seasons saved before match-ups have no hand or record.
+  assert.deepEqual(E.matchup("t20", { bat: 80 }, find("t20", "Axar Patel")), { run: 0, out: 0 });
+});
