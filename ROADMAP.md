@@ -9,7 +9,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 
 ## Where things stand
 - `main` is the live site. It has everything built so far, published and checked on 23 December, including the SA20 screens, the leaderboard fix and analytics.
-- Start new work on a fresh branch from `claude/cricket-sa20-look` (same as `main`, plus the latest notes).
+- Start new work on a fresh branch from `claude/cricket-offline` (same as `main`, plus the latest notes).
 
 ## Next step
 "A feel for each format": ODI, building an innings. T20 is done. See Handover notes.
@@ -72,6 +72,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [x] A "Page not found" page (`404.html`). Wrong addresses used to show the homepage.
 - [x] Project notes and tests can no longer be opened on the site (`_redirects`)
 - [x] 404 page and redirects checked on the live site (they only work on Cloudflare)
+- [~] T20, ODI, Tests and the cricket home page work offline (`cricket/sw.js`, `cricket/offline.js`; built 24 December on `claude/cricket-offline`, not published yet)
 - [ ] Speed and accessibility check on a real phone
 
 ## Analytics (published 23 December 2026)
@@ -111,6 +112,12 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 - All SA20 players share one cartoon face. Giving them their own means adding looks to `avatars.js`.
 - The leaderboard never received scores on the live site, because `game.js` called `/cricket/cricket/sa20/api/board`. Fixed here, and checked against the real `board.js` with a local database.
 - SA20's photos load from the SA20 site's servers and we have no licence noted for them. They now only show when someone taps Photos.
+
+### Offline play
+- Two workers: `sa20/sw.js` for SA20 (with a file list to keep up to date) and `cricket/sw.js` for the home page, T20, ODI, Tests, privacy and photo credits. The second has no list: it saves whatever those pages load, and saves again when a page's HTML changes. So always bump `?v=` when a file changes, or players keep the old one.
+- Opening any one of those pages saves them all (under 1 MB). Photos are saved as they are seen; missing ones show the cartoon. SA20 must be opened once itself. The dashboard and `/api/` are never saved.
+- On a weak signal the saved copy opens after 4 seconds. An update that can't be fetched in full leaves the old copy in place.
+- Check with `node tests/tools/cricket-offline-check.js [screenshots] [site]`. Untested on a real phone and in Safari.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.

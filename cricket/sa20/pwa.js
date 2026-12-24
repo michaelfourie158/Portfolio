@@ -42,7 +42,9 @@
   if(checking)return
   checking=true
   try{
-   const worker=navigator.serviceWorker?.controller||registration?.active
+   // On a first visit the page can be controlled by /cricket/sw.js, which doesn't know SA20's files.
+   const controller=navigator.serviceWorker?.controller
+   const worker=registration?.active||(controller?.scriptURL.endsWith(BASE+'sw.js')?controller:null)
    const result=await request(worker,'SA20_CACHE_STATUS')
    if(result?.ready){paint('ready','Offline Practice is ready on this device.')}
    else if(registration?.waiting){paint('update','A verified offline game update is ready. Reopen this page to use the latest screen; saved teams and seasons stay on this device.')}

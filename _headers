@@ -10,6 +10,9 @@
 /cricket/sa20/index.html
   Cache-Control: no-cache, no-store, must-revalidate
 
+/cricket/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /cricket/
   Cache-Control: no-cache, no-store, must-revalidate
 

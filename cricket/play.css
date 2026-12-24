@@ -113,3 +113,4 @@ body.match-active .mx-saved{margin:0;font-size:14px;font-weight:700}
 body.match-active:not(#_) .mx-confirm .mx-main{min-height:50px;font-size:26px}
 body.match-active:not(#_) .mx-confirm .mx-main:disabled{opacity:.5}
 @media(max-height:740px) and (max-width:899px){body.match-active:not(#_) .mx-ask{gap:7px}body.match-active:not(#_) .mx-ask h2{font-size:22px}body.match-active:not(#_) .mx-options{gap:9px 7px}body.match-active:not(#_) .mx-options .mx-choice{min-height:46px;padding:4px 8px}body.match-active:not(#_) .mx-choice b{font-size:19px}}
+.dx-dialog .dx-offline{margin:14px 0 4px;font-size:14px;text-align:center}

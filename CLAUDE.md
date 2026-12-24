@@ -9,5 +9,5 @@ Static site: plain HTML, CSS and JavaScript, no build step. Pushing `main` updat
 - Several sessions may work at once. Use your own branch per step and read the latest page or file before changing it.
 - SA20 XI (`cricket/sa20/`) keeps its own match engine. The leaderboard server replays Daily seasons, so its results must not change. `cricket/sa20/phase1-core.js` and `functions/_shared/sa20-phase1-core.js` must stay identical.
 - T20, ODI and Tests share `players.js` (ratings), `engine.js` (ball rules) and `play.js` (screens). `play.js` announces `cricket:ball` and `cricket:result` events for animations.
-- When a file changes, bump its `?v=` everywhere it is loaded. SA20 files also need the version changed in `sa20/sw.js`, or the offline game breaks.
+- When a file changes, bump its `?v=` everywhere it is loaded. SA20 files also need the version changed in `sa20/sw.js`, or the offline game breaks. The other games save themselves for offline play (`cricket/sw.js`), which only notices a new `?v=`.
 - Tests: `node --test tests/<file>`, one file at a time (they can run in parallel).
