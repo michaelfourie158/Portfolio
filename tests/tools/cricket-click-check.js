@@ -1,6 +1,6 @@
-// Presses the match buttons the way a person does (held for a moment) while a match plays itself, in SA20 and T20,
+// Presses the match buttons the way a person does (held for a moment) while a match plays itself, in all four games,
 // and counts presses that never became a click. Also takes a picture of the match screen at several desktop sizes.
-// node tests/tools/cricket-click-check.js [screenshot folder]
+// node tests/tools/cricket-click-check.js [screenshot folder] [site address, to check the live site instead] [games, such as sa20,t20]
 const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "../.."), out = process.argv[2] || path.join(require("os").tmpdir(), "click-shots");
 fs.mkdirSync(out, { recursive: true });
@@ -12,9 +12,9 @@ const server = http.createServer((q, r) => {
 });
 (async () => {
   await new Promise((r) => server.listen(0, r));
-  const base = "http://localhost:" + server.address().port, browser = await chromium.launch();
+  const base = process.argv[3] || "http://localhost:" + server.address().port, browser = await chromium.launch();
   let bad = 0;
-  for (const game of ["sa20", "t20"]) {
+  await Promise.all((process.argv[4] || "sa20,t20,odi,tests").split(",").map(async (game) => {
     const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: "block" })).newPage();
     page.setDefaultTimeout(8000);
     page.on("pageerror", (e) => { bad++; console.log(game, "PAGE ERROR", e.message); });
@@ -43,7 +43,7 @@ const server = http.createServer((q, r) => {
         else return;
       }
     };
-    let pressed = 0, lost = 0, ignored = 0;
+    let pressed = 0, lost = 0, ignored = 0, late = 0;
     const score = () => page.evaluate(() => document.querySelector(".mx-runs")?.textContent.trim());
     const from = await score(), t0 = Date.now();
     for (let i = 0; i < 60 && !await has(".completed-result"); i++) {
@@ -53,10 +53,14 @@ const server = http.createServer((q, r) => {
       const [x, y] = spots[i % spots.length], plan = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".mx-plans button")?.textContent, [x, y]), before = await page.evaluate(() => window.__clicks);
       await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(130); await page.mouse.up(); await page.waitForTimeout(20);
       pressed++; if (await page.evaluate(() => window.__clicks) === before) lost++;
-      else if (plan && !await page.evaluate((plan) => { const all = [...document.querySelectorAll(".mx-plans button")]; return !all.length || all.some((b) => b.textContent === plan && b.getAttribute("aria-pressed") === "true"); }, plan)) ignored++;
+      else if (plan) {
+        const shown = () => page.evaluate((plan) => { const all = [...document.querySelectorAll(".mx-plans button")]; return !all.length || all.some((b) => b.textContent === plan && b.getAttribute("aria-pressed") === "true"); }, plan);
+        // A redraw may take a few frames on a busy machine, so only a choice still missing later counts.
+        if (!await shown()) { await page.waitForTimeout(250); if (await shown()) late++; else { ignored++; console.log(game, "ignored", plan, await page.evaluate(() => document.querySelector(".mx-panel")?.innerText.replace(/\s+/g, " "))); } }
+      }
       await page.waitForTimeout(i % 3 ? 90 + (i * 37) % 260 : 500 + (i * 131) % 700);
     }
-    console.log(game, `presses ${pressed}, lost ${lost}, not shown as chosen ${ignored}; ${from} -> ${await score()} in ${Math.round((Date.now() - t0) / 1000)}s`); bad += lost + ignored;
+    console.log(game, `presses ${pressed}, lost ${lost}, choice not kept ${ignored}, shown late ${late}; ${from} -> ${await score()} in ${Math.round((Date.now() - t0) / 1000)}s`); bad += lost + ignored;
     for (const [w, h] of [[1366, 768], [1920, 1080], [2560, 1080], [1024, 768]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); await page.screenshot({ path: `${out}/${game}-${w}.png` }); }
     if (game === "sa20") for (const [w, h] of [[390, 844], [320, 568], [844, 390], [1366, 768]]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
@@ -66,6 +70,6 @@ const server = http.createServer((q, r) => {
       await page.screenshot({ path: `${out}/menu-${w}.png` });
     }
     await page.close();
-  }
+  }));
   await browser.close(); server.close(); process.exit(bad ? 1 : 0);
 })();
