@@ -9,10 +9,10 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 
 ## Where things stand
 - `main` is the live site. It has everything built so far, published and checked on 23 December, including the SA20 screens, the leaderboard fix and analytics.
-- Start new work on a fresh branch from `claude/cricket-settling` (same as `main`, plus the latest notes).
+- Start new work on a fresh branch from `claude/cricket-real-scores` (same as `main`, plus the latest notes).
 
 ## Next step
-Real match-ups and settling in are live. Nothing picked yet. Ideas: tune scores to real ones (T20 first innings since 2015 average 172, ours about 157; ODI 274, ours about 257) and real grounds.
+Real match-ups, settling in and real scores are live. Nothing picked yet. Ideas: real grounds (scores vary less here than in real T20s and ODIs: spread about 29 against 37, and 41 against 71), and Test draws (rain, and the computer declaring).
 
 - **Published 24 December, checked on the live site**: SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
 
@@ -59,7 +59,7 @@ Real match-ups and settling in are live. Nothing picked yet. Ideas: tune scores 
 - [x] T20: powerplay and death-over calls (published 24 December 2026, checked on the live site)
 - [x] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (published 24 December)
 - [x] Batters settle in, in every format, from real records (published 24 December; replaces "ODI: building an innings")
-- [~] Tune scores to real ones, including a Test pitch that wears (built 24 December on `claude/cricket-real-scores`, not published yet)
+- [x] Tune scores to real ones, including a Test pitch that wears (published 24 December)
 - [ ] Idea: real grounds
 - [ ] Tests: wearing pitch, new ball and follow-on
 
