@@ -147,3 +147,7 @@ body.season-dashboard #app{min-height:0}
 /* Photos with a background get a portrait of their own. */
 body[data-international] .sx-side .toon-frame .toon-photo{height:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 12%}
 .sx-side .toon-frame:has(.toon-photo) .toon{visibility:hidden}
+.sx .sx-rates th:first-child{width:33%}
+.sx .sx-rates :is(th,td):nth-child(6){width:19%}
+.sx .sx-hint+h2{margin-top:14px}
+.sx .sx-others{display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none;font-size:14px}

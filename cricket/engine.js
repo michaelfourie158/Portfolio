@@ -13,9 +13,9 @@
   // countries since 2015 (tests/tools/cricket-ratings/fit.js).
   const FORMATS = {
     t20: { overs: 20, quota: 24, wide: [0.0333, 0.0324, 0.048], noBall: [0.004, 0.003, 0.0069], skill: 1.1, settle: 14,
-      risk: [0.0272, 0.0442, 0.0641], six: [0.0397, 0.0549, 0.0811], four: [0.1168, 0.0906, 0.123], three: [0.0071, 0.003, 0.0041], two: [0.0537, 0.0769, 0.1141], single: [0.3396, 0.489, 0.4723] },
+      risk: [0.0251, 0.0448, 0.0627], six: [0.0332, 0.0546, 0.0842], four: [0.1013, 0.0899, 0.1266], three: [0.0071, 0.003, 0.0041], two: [0.0536, 0.0769, 0.1142], single: [0.3403, 0.487, 0.4704] },
     odi: { overs: 50, quota: 60, wide: [0.0277, 0.0189, 0.0333], noBall: [0.0022, 0.0016, 0.0036], skill: 1.3, settle: 24,
-      risk: [0.0224, 0.0199, 0.0401], six: [0.0143, 0.0154, 0.0412], four: [0.12, 0.0673, 0.0916], three: [0.0097, 0.0046, 0.0042], two: [0.0425, 0.0523, 0.0868], single: [0.1995, 0.3838, 0.4571] },
+      risk: [0.0221, 0.02, 0.0366], six: [0.0142, 0.0153, 0.0394], four: [0.1206, 0.0677, 0.086], three: [0.0097, 0.0046, 0.0042], two: [0.0425, 0.0523, 0.0869], single: [0.1997, 0.3853, 0.4616] },
     tests: { overs: 0, quota: Infinity, wide: [0.0022, 0.0022, 0.0022], noBall: [0.0051, 0.0051, 0.0051], skill: 1.7, settle: 40,
       risk: [0.0144, 0.0144, 0.0144], six: [0.0055, 0.0055, 0.0055], four: [0.0714, 0.0714, 0.0714], three: [0.0093, 0.0093, 0.0093], two: [0.0377, 0.0377, 0.0377], single: [0.1664, 0.1664, 0.1664] },
   };
@@ -124,23 +124,56 @@
     return { risk: clamp(f.risk[phase] * Math.exp(match.out + set.out + worn[1] + here[1] - f.skill * edge) * bp[2] * wp[2], 0.004, 0.3), six, four, three, two, single, edge };
   }
 
+  // How wickets fall, who can take them, byes and extra runs: matches between these eight countries since 2015 (wickets.py).
+  // HOW: share of each kind of wicket, by spin or pace and stage of the innings, in the order of KINDS. "behind" is a catch by the keeper.
+  const KINDS = ['behind', 'caught', 'caught and bowled', 'bowled', 'lbw', 'stumped', 'run out'];
+  const HOW = {
+    t20: { spin: [[0.044, 0.454, 0.049, 0.23, 0.112, 0.051, 0.059], [0.049, 0.514, 0.04, 0.176, 0.104, 0.078, 0.038], [0.056, 0.553, 0.026, 0.173, 0.053, 0.086, 0.053]], pace: [[0.145, 0.565, 0.022, 0.169, 0.066, 0.002, 0.031], [0.126, 0.614, 0.025, 0.141, 0.04, 0, 0.055], [0.084, 0.566, 0.017, 0.178, 0.035, 0, 0.12]] },
+    odi: { spin: [[0.048, 0.37, 0.034, 0.253, 0.171, 0.082, 0.041], [0.055, 0.436, 0.047, 0.186, 0.158, 0.066, 0.052], [0.063, 0.521, 0.038, 0.119, 0.117, 0.092, 0.05]], pace: [[0.205, 0.464, 0.021, 0.174, 0.114, 0, 0.021], [0.188, 0.501, 0.021, 0.17, 0.066, 0.0, 0.054], [0.118, 0.524, 0.026, 0.186, 0.039, 0.001, 0.106]] },
+    tests: { spin: [[0.067, 0.462, 0.029, 0.169, 0.191, 0.049, 0.034]], pace: [[0.192, 0.458, 0.016, 0.178, 0.137, 0.0, 0.018]] },
+  };
+  // Of balls that brought 1, 2, 3 and 4 runs: the share that were byes, and leg byes.
+  const BYES = {
+    t20: { spin: [[0.0029, 0.0182], [0.0036, 0.0075], [0.0182, 0.0182], [0.0110, 0.0056]], pace: [[0.0059, 0.0455], [0.0022, 0.0130], [0.0028, 0.0083], [0.0045, 0.0123]] },
+    odi: { spin: [[0.0015, 0.0093], [0.0045, 0.0113], [0.0115, 0.0172], [0.0083, 0.0045]], pace: [[0.0027, 0.0316], [0.0021, 0.0143], [0.0000, 0.0076], [0.0046, 0.0119]] },
+    tests: { spin: [[0.0045, 0.0107], [0.0176, 0.0158], [0.0308, 0.0173], [0.0309, 0.0055]], pace: [[0.0079, 0.0466], [0.0055, 0.0169], [0.0005, 0.0048], [0.0240, 0.0220]] },
+  };
+  // Runs that came with a wide (1 to 5) and off the bat with a no-ball (0 to 6).
+  const MORE = {
+    t20: { wide: [0.922, 0.039, 0.006, 0.001, 0.032], noBall: [0.399, 0.276, 0.079, 0.006, 0.167, 0.0, 0.073] },
+    odi: { wide: [0.939, 0.022, 0.007, 0.001, 0.032], noBall: [0.474, 0.294, 0.07, 0.006, 0.118, 0.0, 0.038] },
+    tests: { wide: [0.846, 0.019, 0.006, 0.0, 0.129], noBall: [0.738, 0.151, 0.033, 0.008, 0.068, 0.0, 0.002] },
+  };
+  const draw = (shares, rnd) => { let v = rnd() * shares.reduce((a, b) => a + b, 0); const i = shares.findIndex((x) => (v -= x) < 0); return i < 0 ? 0 : i; };
+  const keeperOf = (side) => (side || []).filter((p) => p.role === 'WK').sort((a, b) => (b.career?.stumpings || 0) - (a.career?.stumpings || 0))[0] || null;
+  // Good catchers take more of the catches, as they really do.
+  function catcher(list, rnd) { return list.length ? list[draw(list.map((p) => p.catches ?? 1), rnd)] : null; }
+
   // Plays one delivery. `rnd` returns numbers in [0, 1).
   function deliver(format, situation, rnd) {
-    const f = FORMATS[format], extra = rnd(), wide = f.wide[situation.phase ?? 1], noBall = f.noBall[situation.phase ?? 1];
-    if (extra < wide) return { type: 'Wd', runs: 1 };
-    if (extra < wide + noBall) return { type: 'Nb', runs: 1 };
-    const o = odds(format, situation);
+    const f = FORMATS[format], extra = rnd(), phase = situation.phase ?? 1, wide = f.wide[phase], noBall = f.noBall[phase];
+    if (extra < wide) return { type: 'Wd', runs: 1 + draw(MORE[format].wide, rnd) };
+    if (extra < wide + noBall) { const bat = draw(MORE[format].noBall, rnd); return { type: 'Nb', runs: 1 + bat, bat }; }
+    const o = odds(format, situation), arm = isSpin(situation.bowler) ? 'spin' : 'pace';
     if (rnd() < o.risk * (situation.freeHit ? 0.08 : 1)) {
-      const pick = rnd(), how = situation.freeHit ? 'run out' : pick < 0.58 ? 'caught' : pick < 0.79 ? 'bowled' : pick < 0.94 ? 'lbw' : 'run out';
-      const others = (situation.fielders || []).filter((p) => p.id !== situation.bowler?.id);
-      return { type: 'W', runs: 0, how, fielder: how === 'caught' && others.length ? others[Math.floor(rnd() * others.length)] : null };
+      const side = situation.fielders || [], keeper = keeperOf(side), shares = HOW[format][arm];
+      let kind = situation.freeHit ? 'run out' : KINDS[draw(shares[phase] || shares[0], rnd)], fielder = null;
+      if (!keeper && (kind === 'behind' || kind === 'stumped')) kind = 'caught';
+      if (kind === 'behind' || kind === 'stumped') fielder = keeper;
+      else if (kind === 'caught and bowled') fielder = situation.bowler || null;
+      else if (kind === 'caught') fielder = catcher(side.filter((p) => p !== keeper && p.id !== situation.bowler?.id), rnd);
+      return { type: 'W', runs: 0, how: kind === 'behind' || kind === 'caught and bowled' ? 'caught' : kind, fielder, keeper: kind === 'behind' };
     }
-    const v = rnd();
-    let mark = o.six; if (v < mark) return { type: 'run', runs: 6 };
-    mark += o.four; if (v < mark) return { type: 'run', runs: 4 };
-    mark += o.three; if (v < mark) return { type: 'run', runs: 3 };
-    mark += o.two; if (v < mark) return { type: 'run', runs: 2 };
-    mark += o.single; return { type: 'run', runs: v < mark ? 1 : 0 };
+    const v = rnd(), hit = (runs) => {
+      if (!runs || runs > 4) return { type: 'run', runs };
+      const [b, lb] = BYES[format][arm][runs - 1], x = rnd();
+      return x < b ? { type: 'run', runs, bye: 'b' } : x < b + lb ? { type: 'run', runs, bye: 'lb' } : { type: 'run', runs };
+    };
+    let mark = o.six; if (v < mark) return hit(6);
+    mark += o.four; if (v < mark) return hit(4);
+    mark += o.three; if (v < mark) return hit(3);
+    mark += o.two; if (v < mark) return hit(2);
+    mark += o.single; return hit(v < mark ? 1 : 0);
   }
 
   // Can the remaining overs still be bowled legally if `selected` bowls this one?
@@ -232,6 +265,31 @@
     const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = 6.3;
     return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
   }
+  // A whole innings without a page: other teams' matches, and Super Overs (one over, two wickets, the best three batters).
+  function innings(format, { bats, bowls, target = null, pitch, rnd, superOver = false }) {
+    const f = FORMATS[format], max = superOver ? 6 : f.overs * 6, out = superOver ? 2 : 10, bowlers = bowls.filter(canBowl), used = new Map(), faced = new Map();
+    const order = superOver ? bats.slice().sort((a, b) => b.bat + b.power - a.bat - a.power) : bats;
+    const best = (p) => p.bwl + (p.phase?.[2]?.[1] || 0) * 90, ace = superOver && bowlers.slice().sort((a, b) => best(b) - best(a))[0];
+    let runs = 0, wickets = 0, balls = 0, pair = [0, 1], bowler = null, last = null, freeHit = false;
+    while (balls < max && wickets < out && (target === null || runs < target)) {
+      const over = Math.floor(balls / 6), phase = superOver ? 2 : phaseOf(format, over), batter = order[pair[0]];
+      if (balls % 6 === 0 && last !== over) {
+        const ballsOf = (id) => used.get(id) || 0;
+        bowler = ace || chooseBowler(format, legalBowlers(format, bowlers, ballsOf, bowler?.id, over), ballsOf, over, pitch, rnd, null, bowlers, pair.map((k) => order[k]), target === null ? 0 : 1);
+        last = over;
+      }
+      const seen = faced.get(batter.id) || 0, state = { runs, wickets, balls, target, faced: seen, bowler };
+      const hit = deliver(format, { batter, bowler, phase, batPlan: superOver ? 'attack' : autoBatting(format, state), bowlPlan: superOver ? 'balanced' : autoBowling(format, state), faced: seen, pitch, target: target !== null, freeHit, fielders: bowls }, rnd);
+      runs += hit.runs;
+      if (hit.type === 'Wd' || hit.type === 'Nb') { if (hit.type === 'Nb') freeHit = true; continue; }
+      freeHit = false; balls++; used.set(bowler.id, (used.get(bowler.id) || 0) + 1); faced.set(batter.id, seen + 1);
+      if (hit.type === 'W') { wickets++; pair[0] = Math.min(order.length - 1, wickets + 1); } else if (hit.runs % 2) pair.reverse();
+      if (balls % 6 === 0) pair.reverse();
+    }
+    return { runs, wickets, balls };
+  }
+  // The chance that a real captain enforces the follow-on with this lead (92 chances in Tests since 2010, followon.py).
+  const enforces = (lead) => (lead < 200 ? 0 : lead < 300 ? 0.28 : 0.7);
   // Tests: time lost to weather, and declarations. Both fitted to real Tests since 2010 (weather.py and declare.py).
   // The chance of a wet day by country. A dry day has about 88 overs; a wet one loses a share of it.
   const WET = { Australia: 0.053, England: 0.156, India: 0.031, 'New Zealand': 0.106, Pakistan: 0.116, 'South Africa': 0.096, 'Sri Lanka': 0.15, 'West Indies': 0.145 };
@@ -254,5 +312,5 @@
         : lead < 60 ? -99 : -7.72 + 1.53 * Math.min(lead, 600) / 100 - 1.98 * left / 100 - 0.11 * Math.min(6, lead / Math.max(left, 15)) + 0.232 * wickets;
     return 1 / (1 + Math.exp(-z));
   }
-  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER, wear, terrain, testDays, declares });
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl, matchup, suits, settling, SET_AFTER, wear, terrain, testDays, declares, innings, enforces });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

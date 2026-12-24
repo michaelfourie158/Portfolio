@@ -54,7 +54,7 @@
     fielders.forEach((f, i) => { if (dist(f, p) < dist(fielders[best], p)) best = i; });
     return best;
   }
-  const howOf = (d) => (d.type === "W" ? (["caught", "bowled", "lbw", "run out"].includes(d.how) ? d.how : "out") : null);
+  const howOf = (d) => (d.type === "W" ? (["caught", "bowled", "lbw", "stumped", "run out"].includes(d.how) ? d.how : "out") : null);
 
   /* Turn one event into a full plan: where everything goes and when. Pure. */
   function planBall(d, rnd) {
@@ -77,6 +77,17 @@
       Object.assign(plan, { kind: "wide", hit: false, bounce: { x: side * 5, y: -6, z: 0 }, contact: { x: side * 8, y: BAT.y, z: 3 }, revealQ: 0.35 });
       fielders[0].x = side * 8;
       seg({ x: side * 8, y: fielders[0].y, z: 3 }, 0.3, 0, 1);
+    } else if (d.type === "bye") {
+      // Past the bat (byes) or off the pad (leg byes), and away behind the wicket.
+      const v = dir(180 + (rnd() < 0.5 ? -1 : 1) * (12 + rnd() * 30)), to = along(v, ropeDistance(v) + (runs >= 4 ? 5 : -ropeDistance(v) * 0.45));
+      Object.assign(plan, { kind: "bye", hit: d.bye !== "b", batterRuns: runs < 4 ? runs : 0, revealQ: 0.5 });
+      plan.chaser = nearest(fielders.slice(1), to) + 1;
+      seg(to, 0.6);
+    } else if (how === "stumped") {
+      Object.assign(plan, { kind: "wicket", hit: false, contact: { x: -1.5, y: BAT.y + 2, z: 2 }, revealQ: 0.45, stumpsAt: STRIKE, stumpsQ: 0.42 });
+      plan.chaser = 0;
+      seg({ x: fielders[0].x, y: fielders[0].y + 1, z: 3 }, 0.22, 0, 1);
+      seg({ ...STRIKE, z: 2.4 }, 0.2, 1, 1);
     } else if (how === "bowled") {
       Object.assign(plan, { kind: "wicket", hit: false, contact: { x: 0.1, y: BAT.y, z: 2 }, revealQ: 0.1, stumpsAt: STRIKE, stumpsQ: 0.06 });
       seg({ ...STRIKE, z: 2.4 }, 0.06, 0, 1);
@@ -89,8 +100,11 @@
       if (d.fielder && d.bowler && d.fielder === d.bowler.name) {
         plan.catchBy = "bowler"; plan.where = "off their own bowling";
         seg({ x: 1.5, y: 9, z: 4 }, 0.3, 5, 1);
+      } else if (d.behind) {
+        plan.chaser = plan.catchBy = 0; plan.where = "behind the stumps";
+        seg({ x: fielders[0].x, y: fielders[0].y, z: 4 }, 0.2, 1, 1);
       } else {
-        // The first entry is the keeper: leave them out, because the event does not say who is keeping.
+        // The first entry is the keeper: leave them out, because this catch was in the field.
         const i = 1 + Math.floor(rnd() * (fielders.length - 1)), f = fielders[i], range = dist(f, BAT);
         const at = { x: f.x + (rnd() - 0.5) * 7, y: f.y + (rnd() - 0.5) * 6, z: 4.5 };
         plan.chaser = plan.catchBy = i; plan.where = `at ${f.name}`;
@@ -181,7 +195,7 @@
         else if (before < 50 && now >= 50) out.push("fifty");
       }
       if (d.type !== "W" && d.type !== "Wd" && Number(d.runs) === 6) out.push("six");
-      if (d.type !== "W" && d.type !== "Wd" && Number(d.runs) === 4) out.push("four");
+      if (d.type !== "W" && d.type !== "Wd" && d.type !== "bye" && Number(d.runs) === 4) out.push("four");
       if (d.type === "Nb") out.push(d.format === "tests" ? "noball" : "freehit");
       const need = d.target == null ? null : d.target - d.score;
       if (need > 0 && d.wickets < 10 && d.ballsLeft != null && d.ballsLeft > 0 && d.ballsLeft <= 6) {
@@ -216,6 +230,10 @@
     cnb: ["Caught and bowled! {o} does it alone. {b} goes for {r}.", "Straight back to {o}, who hangs on! {b} can't believe it."],
     runout: ["Run out! {b} is short. What a throw from {f}!", "Mix-up in the middle, and {b} pays for it! Run out for {r}.", "Direct hit from {f}! {b} is well short.", "They risked it and lost. {b} is run out for {r}."],
     out: ["Gone! {o} gets {b} for {r}.", "{o} strikes! {b} has to walk back for {r}.", "Big breakthrough for {o}. {b} is out for {r}."],
+    behind: ["Edged and taken! {f} does the rest behind the stumps. {b} goes for {r}.", "A thin nick, and {f} holds on. {o} has {b}!", "Caught behind! {b} has to go for {r}."],
+    stumped: ["Stumped! {b} is out of the ground, and {f} is too quick.", "Down the track, misses, and {f} whips off the bails! {b} goes for {r}.", "Beaten by {o}, and {f} does the rest. {b} is stumped."],
+    byes: ["Past everyone! {n1} to the total, but not to {b}.", "It beats the bat and the keeper. Byes.", "{b} misses, and so does the keeper. They run."],
+    legbyes: ["Off the pad, and they run. Leg byes.", "It clips {b} on the pad and runs away. Leg byes."],
     wide: ["Wide. {o} lets that one slip.", "Too far across, and the umpire stretches out both arms.", "{o} strays wide. A free gift.", "{b} leaves it alone. Wide called."],
     noball: ["No-ball! {o} has overstepped.", "The arm goes out: no-ball from {o}.", "{o} is over the line. No-ball."],
     fifty: ["Fifty for {b}, off {n} balls! Up goes the bat.", "There it is: {b} has a half-century off {n} balls.", "{b} to fifty! {n} balls, and the crowd is up."],
@@ -267,7 +285,8 @@
     function lineFor(d, plan, info) {
       const m = info.moments, runs = Number(d.runs) || 0, how = plan.how;
       const bucket = m.includes("five") ? "five"
-        : how ? ({ "run out": "runout", caught: plan.catchBy === "bowler" ? "cnb" : "caught" }[how] || how)
+        : how ? ({ "run out": "runout", caught: plan.catchBy === "bowler" ? "cnb" : plan.catchBy === 0 ? "behind" : "caught" }[how] || how)
+        : d.type === "bye" ? (d.bye === "lb" ? "legbyes" : "byes")
         : d.type === "Wd" ? "wide"
         : d.type === "Nb" ? "noball"
         : m.includes("hundred") && d.batter.runs < 200 ? "hundred"
@@ -276,7 +295,7 @@
       const shot = plan.shot || SHOTS[0], who = d.batter || {};
       const verbs = (plan.spin && shot.spin) || shot.v, lofted = (plan.spin && shot.spinL) || shot.l;
       const values = {
-        b: surname(who.name), o: surname((d.bowler || {}).name), f: d.fielder ? surname(d.fielder) : "the fielder", r: who.runs || "a duck", n: who.balls || 0,
+        b: surname(who.name), o: surname((d.bowler || {}).name), f: d.fielder ? surname(d.fielder) : "the fielder", n1: runs === 1 ? "One" : runs, r: who.runs || "a duck", n: who.balls || 0,
         w: plan.where || "the field", thru: shot.thru, over: shot.over, v: pick(verbs, rnd), l: pick(lofted, rnd),
       };
       const extra = tail(d, info.need);

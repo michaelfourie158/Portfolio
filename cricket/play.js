@@ -145,10 +145,58 @@
     makeOffers();
     track("country",{team:name}); track("draft_start");
     s.groupOpps=teams.filter(t=>t!==name).sort(()=>rnd()-.5).slice(0,3);
-    s.table=Object.fromEntries([name,...s.groupOpps].map(t=>[t,{team:t,p:0,w:0,d:0,l:0,pts:0}]));
-    for(let a=0;a<s.groupOpps.length;a++)for(let b=a+1;b<s.groupOpps.length;b++){const x=s.table[s.groupOpps[a]],y=s.table[s.groupOpps[b]],r=rnd();x.p++;y.p++;if(r<.45){x.w++;y.l++;x.pts+=2;}else if(r<.9){y.w++;x.l++;y.pts+=2;}else{x.d++;y.d++;x.pts++;y.pts++;}}
+    s.table=Object.fromEntries([name,...s.groupOpps].map(t=>[t,{team:t,p:0,w:0,d:0,l:0,pts:0,rf:0,bf:0,ra:0,ba:0}]));
+    s.others=[];
     save();
     render();
+  }
+  const quota = () => limit * 6;
+  // Adds a finished limited-overs match to the group table. A side bowled out counts as using all its overs.
+  function tally(a, b, win, [ra, wa, ba], [rb, wb, bb]) {
+    const used = (w, n) => (w >= 10 ? quota() : n);
+    for (const [me, them, r, n, r2, n2] of [[a, b, ra, used(wa, ba), rb, used(wb, bb)], [b, a, rb, used(wb, bb), ra, used(wa, ba)]]) {
+      const x = s.table[me]; if (!x) continue;
+      x.p++; if (win === me) { x.w++; x.pts += 2; } else if (win === "Tie") { x.d++; x.pts++; } else x.l++;
+      if (x.bf !== undefined) { x.rf += r; x.bf += n; x.ra += r2; x.ba += n2; }
+    }
+  }
+  const nrr = (x) => (x.bf && x.ba ? 6 * (x.rf / x.bf - x.ra / x.ba) : 0);
+  const ranked = (table) => Object.values(table || {}).sort((a, b) => b.pts - a.pts || b.w - a.w || nrr(b) - nrr(a));
+  // Repeats until somebody wins, as in real knock-outs. The side that batted second goes first.
+  function superOver(first, second, pitch) {
+    if (first.length < 3 || second.length < 3) return [1, 0];
+    for (let n = 0; n < 8; n++) {
+      const b = E.innings(kind, { bats: second, bowls: first, pitch, rnd, superOver: true }), a = E.innings(kind, { bats: first, bowls: second, pitch, rnd, superOver: true, target: b.runs + 1 });
+      if (a.runs !== b.runs) return [a.runs, b.runs];
+    }
+    return [1, 0];
+  }
+  // Another match of the tournament, played ball by ball by the same rules at a real ground of the host.
+  function otherMatch(a, b, stage) {
+    const hosts = Grounds.hosts(kind);
+    s.host ??= hosts[Math.floor(rnd() * hosts.length)];
+    const place = Grounds.choose(kind, s.host, s.grounds || [], false, rnd()), pitch = { ...place, edge: 0, spin: 0, pace: 0 };
+    const [x, y] = (rnd() < 0.5) === (rnd() < place.batFirst) ? [a, b] : [b, a], X = nationalXI(x), Y = nationalXI(y);
+    const one = E.innings(kind, { bats: X, bowls: Y, pitch, rnd }), two = E.innings(kind, { bats: Y, bowls: X, pitch, rnd, target: one.runs + 1 });
+    let win = one.runs > two.runs ? x : one.runs < two.runs ? y : "Tie", by = win === x ? `by ${one.runs - two.runs} runs` : `by ${10 - two.wickets} wickets`;
+    if (win === "Tie" && (kind === "t20" || stage !== "group")) { const [p, q] = superOver(X, Y, pitch); win = p > q ? x : y; by = "in a Super Over"; }
+    (s.others ||= []).push({ stage, text: win === "Tie" ? `${x} and ${y} tied.` : `${win} beat ${win === x ? y : x} ${by}.`.replace(/\b1 (run|wicket)s\b/, "1 $1") });
+    return { x, y, win, one: [one.runs, one.wickets, one.balls], two: [two.runs, two.wickets, two.balls] };
+  }
+  // The other group plays its three rounds, and its best two meet the best two of yours.
+  function semiOpponent(group) {
+    const table = Object.fromEntries(group.map((t) => [t, { team: t, p: 0, w: 0, d: 0, l: 0, pts: 0, rf: 0, bf: 0, ra: 0, ba: 0 }])), mine = s.table, others = s.others;
+    s.table = table;
+    for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) { const m = otherMatch(group[a], group[b], "group"); tally(m.x, m.y, m.win, m.one, m.two); }
+    s.table = mine; s.others = others || [];
+    const theirs = ranked(table).map((x) => x.team), ours = ranked(mine).map((x) => x.team), top = ours[0] === s.team;
+    s.otherSemi = [top ? ours[1] : ours[0], theirs[top ? 0 : 1]];
+    return theirs[top ? 1 : 0];
+  }
+  function otherFinalist() {
+    // A season saved before the other semi-final was played has no pair yet.
+    const pair = s.otherSemi || teams.filter((t) => t !== s.team && t !== s.opp).sort(() => rnd() - 0.5).slice(0, 2);
+    return otherMatch(pair[0], pair[1], "semi").win;
   }
   function rnd() {
     const step = E.next(s.seed || 0);
@@ -185,10 +233,9 @@
     if (kind !== "tests" && s.stage !== "Final" && s.stage !== "Semi-final" && s.groupPlayed < 3) {
       s.opp=s.groupOpps[s.groupPlayed];
       s.stage=`Group fixture ${s.groupPlayed+1} of 3`;
-    } else if(kind!=="tests" && s.groupPlayed>=3 && s.qualified && s.round===0){const outsiders=teams.filter(t=>t!==s.team&&!s.groupOpps.includes(t));s.opp=outsiders[Math.floor(rnd()*outsiders.length)];
+    } else if(kind!=="tests" && s.groupPlayed>=3 && s.qualified && s.round===0){const outsiders=teams.filter(t=>t!==s.team&&!s.groupOpps.includes(t));s.opp=semiOpponent(outsiders);
     } else if (kind !== "tests" && s.round === 1) {
-      const other = teams.filter((t) => t !== s.team && t !== s.opp);
-      s.opp = other[Math.floor(rnd() * other.length)];
+      s.opp = otherFinalist();
     }
     if(kind === "tests") s.stage=`Test ${s.round+1} of 3`;
     else if(s.round===0 && s.groupPlayed>=3 && s.qualified) s.stage="Semi-final";
@@ -221,7 +268,7 @@
     s.nextGroup = false;
     s.seriesNext = false;
     s.tactic="balanced";s.bowler=null;s.momentStopCount=0;s.calls={};savers=[];
-    s.done = false;
+    s.done = false;s.superOver=null;s.followOn=false;s.askFollow=false;
     save();
     render();
   }
@@ -246,19 +293,16 @@
     return order ? order.map(id => xi.find(p => p.id === id)).filter(Boolean) : xi;
   }
   function targetFor(i) {
-    if (kind === "tests") return i === 3 ? Math.max(0, (s.score[0] || 0) + (s.score[2] || 0) - (s.score[1] || 0)) + 1 : null;
+    if (kind === "tests") return i === 3 ? Math.max(0, (s.score[i] || 0) - leadOf(teamAt(i))) + 1 : null;
     return i === 1 ? (s.score[0] || 0) + 1 : null;
   }
   function portrait(p){const data=typeof window!=="undefined"?window.cricketPortraits:null,item=data?.international?.[p.n];return item?`<img class="localPhoto" src="${item.url}" alt="${esc(p.n)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}
   const kits={"South Africa":["#0b6b45","#f2c230"],India:["#1769aa","#ffb066"],Australia:["#c99700","#0b3d2a"],England:["#173b74","#ff8a80"],"New Zealand":["#1c2226","#ffffff"],Pakistan:["#0f6b3c","#f4e9b0"],"Sri Lanka":["#1d4f9c","#f5c52b"],"West Indies":["#7a1f35","#f5c52b"]};
-  // Opponents rotate early on and are at full strength for the final.
-  function restCount(){return kind==="tests"?Math.max(0,3-(s.round||0)):s.stage==="Final"?0:s.stage==="Semi-final"?2:4;}
+  // Opponents always pick their best side.
   function reserve(country,role,n){return {id:-n,n:`${country} reserve ${n}`,country,role,ov:58,rating:58,bat:role==="BWL"?25:64,bwl:role==="BWL"?66:null,power:55,eco:role==="BWL"?66:null,field:60,style:role==="BWL"?"Right arm fast":null,tags:"",phase:[[0,0],[0,0],[0,0]],local:false};}
   function nationalXI(country){
     const drafted=new Set((s?.picks||[]).map(p=>p.n));
-    let squad=pool().filter(p=>p.country===country&&!drafted.has(p.n)).sort((a,b)=>b.ov-a.ov);
-    const rested=["BAT","BWL","BAT","BWL"].slice(0,restCount()).reduce((out,role)=>{const p=squad.find(x=>x.role===role&&!out.includes(x));return p?[...out,p]:out;},[]);
-    s.rested=rested.map(p=>p.n);squad=squad.filter(p=>!rested.includes(p));
+    const squad=pool().filter(p=>p.country===country&&!drafted.has(p.n)).sort((a,b)=>b.ov-a.ov);
     const chosen=[],take=(roles,count)=>{for(const p of squad){if(count<1)break;if(roles.includes(p.role)&&!chosen.includes(p)){chosen.push(p);count--;}}};
     take(["WK"],1);take(["AR"],2);take(["BWL"],4);take(["BAT"],4);
     take(["BAT","AR","BWL"],11-chosen.length);
@@ -399,8 +443,10 @@
   }
   function teamAt(i) {
     const first=s.firstBatTeam||s.team;
-    return i % 2 === 0 ? first : (first===s.team?s.opp:s.team);
+    return (i % 2 === 0) !== (i > 1 && !!s.followOn) ? first : (first===s.team?s.opp:s.team);
   }
+  const totalOf = (team) => s.score.reduce((n, runs, i) => n + (teamAt(i) === team ? runs || 0 : 0), 0);
+  const leadOf = (team) => totalOf(team) - totalOf(team === s.team ? s.opp : s.team);
   function teamCode(name){return ({"South Africa":"SA",India:"IND",Australia:"AUS",England:"ENG","New Zealand":"NZ",Pakistan:"PAK","Sri Lanka":"SL","West Indies":"WI"})[name]||name.slice(0,2).toUpperCase()}
   function teamColor(name){return ({"South Africa":"#f2c230",India:"#1769aa",Australia:"#e1b629",England:"#173b74","New Zealand":"#202a32",Pakistan:"#16834c","Sri Lanka":"#1d5790","West Indies":"#7a263a"})[name]||"#0b3d2e"}
   function inningsMax() {
@@ -410,10 +456,8 @@
     const i = s.innings;
     s.score[i] ??= 0;
     if (kind === "tests" && i === 2) {
-      const own = (s.score[0] || 0) + (s.score[2] || 0);
-      const first = s.score[1] || 0;
-      if (own < first) {
-        finishMatch(teamAt(1));
+      if (leadOf(teamAt(2)) < 0) {
+        finishMatch(teamAt(3));
         return;
       }
     }
@@ -425,6 +469,11 @@
     } else if (i === 1) {
       finishMatch();
       return;
+    }
+    // Two hundred ahead: the side batting first may make the others bat again.
+    if (kind === "tests" && i === 1 && leadOf(teamAt(0)) >= 200) {
+      if (teamAt(0) === s.team && !instant && s.playMode !== "instant" && s.tactic !== "auto") s.askFollow = true;
+      else if (rnd() < E.enforces(leadOf(teamAt(0)))) { s.followOn = true; tell(`${teamAt(0)} enforce the follow-on. ${teamAt(1)} bat again.`); }
     }
     s.innings++;
     s.balls = 0;
@@ -450,19 +499,19 @@
     let win;
     if (forcedWinner) win=forcedWinner;
     else if (kind === "tests") {
-      const a = (s.score[0] || 0) + (s.score[2] || 0),
-        b = (s.score[1] || 0) + (s.score[3] || 0);
-      win = a > b ? teamAt(0) : b > a ? teamAt(1) : "Draw";
+      const lead = leadOf(teamAt(0));
+      win = lead > 0 ? teamAt(0) : lead < 0 ? teamAt(1) : "Tie";
     } else {
       const a = s.score[0] || 0,
         b = s.score[1] || 0;
       win = a > b ? teamAt(0) : a < b ? teamAt(1) : "Tie";
-      if(win==="Tie"&&(wasFinal||s.stage==="Semi-final")){let home=0,away=0,attempt=0;while(home===away&&attempt++<12){home=0;away=0;for(let ball=0;ball<6;ball++){home+=Math.floor(rnd()*7);away+=Math.floor(rnd()*7);}}s.superOver=[home,away];if(home!==away)win=home>away?teamAt(0):teamAt(1);}
+      // T20 ties always go to a Super Over. One-day ties do in the knock-outs only.
+      if(win==="Tie"&&(kind==="t20"||wasFinal||s.stage==="Semi-final")){s.superOver=superOver(lineup(0),lineup(1),pitchOf());win=s.superOver[0]>s.superOver[1]?teamAt(0):teamAt(1);}
     }
     if (win === "Draw") s.result = timeDraw ? "The match is drawn as time runs out on day five." : "The match is drawn.";
     else if (win === "Tie") s.result = "The match is tied.";
-    else if (kind === "tests" && (s.innings===2 || s.innings===3) && (s.score[0]||0)+(s.score[2]||0)<(s.score[1]||0)) s.result=`${teamAt(1)} win by an innings and ${(s.score[1]||0)-(s.score[0]||0)-(s.score[2]||0)} runs.`;
-    else if(kind==="tests"&&s.innings===3)s.result=win===teamAt(0)?`${teamAt(0)} win by ${(s.score[0]||0)+(s.score[2]||0)-(s.score[1]||0)-(s.score[3]||0)} runs.`:`${teamAt(1)} win by ${10-s.wickets[3]} wickets.`;
+    else if (kind === "tests" && s.innings===2) s.result=`${win} win by an innings and ${leadOf(win)} runs.`;
+    else if(kind==="tests"&&s.innings===3)s.result=win===teamAt(3)?`${win} win by ${10-s.wickets[3]} wickets.`:`${win} win by ${leadOf(win)} runs.`;
     else if(kind!=="tests"&&s.superOver)s.result=`${win} win via the Super Over (${s.superOver[0]}–${s.superOver[1]}).`;
     else if(kind!=="tests")s.result=win===teamAt(0)?`${win} win by ${(s.score[0]||0)-(s.score[1]||0)} runs.`:`${win} win by ${10-s.wickets[1]} wickets.`;
     else s.result = `${win} win the match.`;
@@ -473,14 +522,15 @@
       if(s.round<2){s.done=true;s.result+=` Series: ${s.series.wins} wins, ${s.series.losses} losses, ${s.series.draws} draws.`;s.seriesNext=true;}
       else {s.done=true;s.seriesNext=false;s.result+=` Series result: ${s.series.wins>s.series.losses?`${s.team} win the series.`:s.series.losses>s.series.wins?`${s.opp} win the series.`:"Series drawn."}`;}
     } else if(s.stage.startsWith("Group fixture")){
-      const us=s.table[s.team],them=s.table[s.opp];us.p++;them.p++;
-      if(win===s.team){s.points+=2;us.w++;us.pts+=2;them.l++;}
-      else if(win==="Tie"){s.points++;us.d++;them.d++;us.pts++;them.pts++;}
-      else{us.l++;them.w++;them.pts+=2;}
+      const line=i=>[s.score[i]||0,s.wickets[i],s.inningsBalls[i]||0];tally(teamAt(0),teamAt(1),win,line(0),line(1));
+      if(win===s.team)s.points+=2;
+      else if(win==="Tie")s.points++;
       s.groupPlayed++;
+      // The other two sides play the same round. Seasons saved before this already have those results.
+      if(s.others){const [a,b]=s.groupOpps.filter(t=>t!==s.opp),m=otherMatch(a,b,"group");tally(m.x,m.y,m.win,m.one,m.two);}
       s.done=true;
       if(s.groupPlayed<3){s.nextGroup=true;s.result+=` Group points: ${s.points}.`;}
-      else{s.nextGroup=false;const rank=Object.values(s.table).sort((a,b)=>b.pts-a.pts||b.w-a.w).findIndex(x=>x.team===s.team)+1;s.qualified=rank<=2;s.stage="Group stage complete";s.result+=` Group points: ${s.points}/6. Place ${rank} of 4 · ${s.qualified?"Qualified for the semi-final.":"Eliminated after the group fixtures."}`;}
+      else{s.nextGroup=false;const rank=ranked(s.table).findIndex(x=>x.team===s.team)+1;s.qualified=rank<=2;s.stage="Group stage complete";s.result+=` Group points: ${s.points}/6. Place ${rank} of 4 · ${s.qualified?"Qualified for the semi-final.":"Eliminated after the group fixtures."}`;}
     } else {
       s.done = true;
       if (win === s.team && wasFinal) s.champion = true;
@@ -543,13 +593,18 @@
       batterStat.balls++;
     }
     s.score[i]+=run;
+    const offBat=hit.bye?0:extra?hit.bat||0:run, byeWord=hit.bye==="b"?"bye":"leg bye";
     const score=()=>`(${s.score[i]}/${s.wickets[i]})`;
     if(extra){
-      s.extras[i]=(s.extras[i]||0)+1;s.overEvents[i].push(hit.type);if(hit.type==="Nb"&&kind!=="tests")s.freeHit=true;
-      add(`${p} · ${batUs?s.opp:s.team} concede a ${hit.type==="Wd"?"wide":"no-ball"} · 1 extra run ${score()}.${hit.type==="Nb"&&kind!=="tests"?" Free hit next.":""}`);
+      s.extras[i]=(s.extras[i]||0)+run-offBat;s.overEvents[i].push(hit.type);
+      if(hit.type==="Nb"&&batter){if(!batterStat){batterStat={id:batter.id,name:batter.n,runs:0,balls:0,fours:0,sixes:0,out:false};s.batting[i].push(batterStat);}batterStat.balls++;batterStat.runs+=offBat;if(offBat===4)batterStat.fours++;if(offBat===6)batterStat.sixes++;}
+      // Batters who ran an odd number change ends. A wide for five is four to the rope.
+      if((hit.type==="Nb"?offBat:run===5?0:run-1)%2)pair.reverse();
+      if(hit.type==="Nb"&&kind!=="tests")s.freeHit=true;
+      add(`${p} · ${batUs?s.opp:s.team} concede a ${hit.type==="Wd"?"wide":"no-ball"} · ${run} run${run===1?"":"s"} ${score()}.${hit.type==="Nb"&&kind!=="tests"?" Free hit next.":""}`);
     } else if(hit.type==="W"){
       s.wickets[i]++;s.overEvents[i].push("W");
-      const by=bowler?.n||"the bowler", how=hit.how==="caught"?(hit.fielder?`c ${hit.fielder.n} b ${by}`:`c and b ${by}`):hit.how==="bowled"?`b ${by}`:hit.how==="lbw"?`lbw b ${by}`:"run out";
+      const by=bowler?.n||"the bowler", how=hit.how==="caught"?(hit.fielder&&hit.fielder.id!==bowler?.id?`c ${hit.fielder.n} b ${by}`:`c and b ${by}`):hit.how==="bowled"?`b ${by}`:hit.how==="lbw"?`lbw b ${by}`:hit.how==="stumped"?`st ${hit.fielder?.n||"keeper"} b ${by}`:"run out";
       if(batterStat){batterStat.out=true;batterStat.how=how;}
       const incoming=Math.min(10,s.wickets[i]+1);
       if(batUs&&s.nextIn!==null&&s.nextIn!==undefined){
@@ -560,16 +615,17 @@
       pair[0]=incoming;
       add(`${p} · WICKET! ${batter?`${batter.n} ${how}${batterStat?` for ${batterStat.runs} (${batterStat.balls})`:''}`:`${bats} lose a wicket`} ${score()}.`);
     } else {
-      s.overEvents[i].push(run===0?"·":String(run));
-      if(batterStat){batterStat.runs+=run;if(run===4)batterStat.fours++;if(run===6)batterStat.sixes++;}
+      s.overEvents[i].push(run===0?"·":hit.bye?`${run}${hit.bye}`:String(run));
+      if(hit.bye)s.extras[i]=(s.extras[i]||0)+run;
+      if(batterStat){batterStat.runs+=offBat;if(offBat===4)batterStat.fours++;if(offBat===6)batterStat.sixes++;}
       if(run%2)pair.reverse();
-      add(`${p} · ${who}: ${run===0?"dot ball":run===4?"FOUR":run===6?"SIX":`${run} run${run===1?"":"s"}`} ${score()}.`);
+      add(`${p} · ${who}: ${run===0?"dot ball":hit.bye?`${run} ${byeWord}${run===1?"":"s"}`:run===4?"FOUR":run===6?"SIX":`${run} run${run===1?"":"s"}`} ${score()}.`);
     }
-    if(bowler){let stat=s.bowling[i].find(x=>x.id===bowler.id);if(!stat){stat={id:bowler.id,name:bowler.n,balls:0,runs:0,wickets:0};s.bowling[i].push(stat);}stat.runs+=run;if(!extra){stat.balls++;if(hit.type==="W"&&hit.how!=="run out")stat.wickets++;}}
+    if(bowler){let stat=s.bowling[i].find(x=>x.id===bowler.id);if(!stat){stat={id:bowler.id,name:bowler.n,balls:0,runs:0,wickets:0};s.bowling[i].push(stat);}if(!hit.bye)stat.runs+=run;if(!extra){stat.balls++;if(hit.type==="W"&&hit.how!=="run out")stat.wickets++;}}
     stats(S=>S.match.ball(kind,live,playbackSpeed));
     emit("ball",{format:kind,innings:i,over,ball:s.balls%6+(extra?0:1),battingTeam:bats,bowlingTeam:batUs?s.opp:s.team,battingUs:batUs,
       batter:batter?{name:batter.n,runs:batterStat?.runs||0,balls:batterStat?.balls||0}:null,bowler:bowler?{name:bowler.n,spin:E.isSpin(bowler)}:null,
-      type:hit.type,runs:run,how:hit.how||null,fielder:hit.fielder?.n||null,score:s.score[i],wickets:s.wickets[i],target,
+      type:hit.bye?"bye":hit.type,bye:hit.bye||null,runs:hit.type==="Nb"?offBat:run,behind:!!hit.keeper,how:hit.how||null,fielder:hit.fielder?.n||null,score:s.score[i],wickets:s.wickets[i],target,
       ballsLeft:kind==="tests"?null:E.FORMATS[kind].overs*6-s.balls-(extra?0:1),freeHit:!!s.freeHit,speed:playbackSpeed,live});
     if(!extra)s.freeHit=false;
     if(!extra){s.balls++;s.totalBalls++;s.inningsBalls[i]=s.balls;if(s.balls%6===0)s.battingPair[i].reverse();}
@@ -582,9 +638,8 @@
         kind === "tests"
           ? allOut || chase
           : allOut || s.balls >= inningsMax() || chase;
-    const ownTotal = (s.score[0] || 0) + (s.score[2] || 0);
     const losesByInnings =
-      kind === "tests" && i === 2 && allOut && ownTotal < (s.score[1] || 0);
+      kind === "tests" && i === 2 && allOut && leadOf(teamAt(2)) < 0;
     const decisiveFinish =
       kind === "tests" && ((i === 3 && (allOut || chase)) || losesByInnings);
     if (kind === "tests" && s.totalBalls >= matchEnd() && !decisiveFinish) {
@@ -633,6 +688,7 @@
   function quickComplete() {
     let count = 0;
     instant = true;
+    if (kind === "tests" && followCall() && rnd() < E.enforces(leadOf(s.team))) { s.followOn = true; tell(`${s.team} enforce the follow-on. ${s.opp} bat again.`); }
     while (!s.done && count++ < 6000 && (kind!=="tests"||s.totalBalls<matchEnd())) ball(s.tactic, false);
     instant = false;
     if (!s.done) {
@@ -664,8 +720,8 @@
   let instant = false;
   function wantsToDeclare(ours, intent) {
     if (kind !== "tests" || s.innings > 2) return false;
-    const i = s.innings, own = (s.score[i] || 0) + (i === 2 ? s.score[0] || 0 : 0);
-    const chance = E.declares(i, { score: s.score[i], lead: own - (i ? s.score[i === 1 ? 0 : 1] || 0 : 0), left: ballsLeft() / 6, wickets: s.wickets[i] });
+    const i = s.innings;
+    const chance = E.declares(i, { score: s.score[i], lead: leadOf(teamAt(i)), left: ballsLeft() / 6, wickets: s.wickets[i] });
     if (ours && !instant && intent !== "auto") { (s.itch ||= [0, 0, 0])[i] += chance; return false; }
     return rnd() < chance;
   }
@@ -741,9 +797,10 @@
   }
   function tableHTML(){
     const tests=kind==="tests",{wins,losses,draws}=s.series;
-    const rows=tests?[[s.team,wins,draws,losses],[s.opp,losses,draws,wins]]:Object.values(s.table||{}).sort((a,b)=>b.pts-a.pts||b.w-a.w).map(x=>[x.team,x.p,x.w,x.d,x.l,x.pts]);
-    const heads=tests?["Won","Drawn","Lost"]:["P","W","D","L","Pts"];
-    return `<section class="sx-panel"><h2>${tests?"Series":"Group table"}</h2><table class="sx-table${tests?" sx-series":""}"><thead><tr><th scope="col">Team</th>${heads.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(([team,...cells])=>`<tr${team===s.team?' class="sx-you"':""}><th scope="row">${esc(team)}${team===s.team?"<small>You</small>":""}</th>${cells.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>${tests?"":'<p class="sx-hint">Top two reach the semi-final.</p>'}</section>`;
+    const rates=!tests&&Object.values(s.table||{}).every(x=>x.bf!==undefined),others=(s.others||[]).slice(-3);
+    const rows=tests?[[s.team,wins,draws,losses],[s.opp,losses,draws,wins]]:ranked(s.table).map(x=>[x.team,x.p,x.w,x.d,x.l,...(rates?[nrr(x).toFixed(2).replace("-","−")]:[]),x.pts]);
+    const heads=tests?["Won","Drawn","Lost"]:["P","W",rates?"T":"D","L",...(rates?["NRR"]:[]),"Pts"];
+    return `<section class="sx-panel"><h2>${tests?"Series":"Group table"}</h2><table class="sx-table${tests?" sx-series":rates?" sx-rates":""}"><thead><tr><th scope="col">Team</th>${heads.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(([team,...cells])=>`<tr${team===s.team?' class="sx-you"':""}><th scope="row">${esc(team)}${team===s.team?"<small>You</small>":""}</th>${cells.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>${tests?"":'<p class="sx-hint">Top two reach the semi-final.'+(rates?' NRR is net run rate.':'')+'</p>'}${others.length?`<h2>Other results</h2><ul class="sx-others">${others.map(o=>`<li>${o.stage==="semi"?"<b>Semi-final:</b> ":""}${esc(o.text)}</li>`).join("")}</ul>`:""}</section>`;
   }
   function resultRow(h,n){return `<li>${chip(outcome(h))}<span><b>v ${esc(h.opponent)}</b><small>${matchName(n)}</small><span>${esc(resultText(h))}</span></span></li>`}
   function fixturesHTML(){
@@ -778,12 +835,15 @@
     if(type==="save"&&saveChoices(state,i).length<2)return null;
     return {type,key,bat:batUs};
   }
+  function followCall(){
+    return s.askFollow&&s.innings===2&&!s.balls&&!s.done&&!s.followOn&&s.playMode!=="instant"&&s.tactic!=="auto"&&s.calls?.follow===undefined?{type:"follow",key:"follow",bat:false}:null;
+  }
   function declareCall(){
     const i=s.innings,key=`${i}:declare`;
     if(s.done||s.playMode==="instant"||s.tactic==="auto"||teamAt(i)!==s.team||(s.itch?.[i]||0)<.69||s.calls?.[key]!==undefined||s.balls%6)return null;
     return {type:"declare",key,bat:true};
   }
-  function dueCall(){return kind==="tests"&&s?declareCall():kind==="t20"&&s?pendingCall(s,teamAt(s.innings)===s.team,targetFor(s.innings)):null;}
+  function dueCall(){return kind==="tests"&&s?followCall()||declareCall():kind==="t20"&&s?pendingCall(s,teamAt(s.innings)===s.team,targetFor(s.innings)):null;}
   const bowled=(state,i,id)=>state.bowling?.[i]?.find(x=>x.id===id)?.balls||0;
   // Up to four of the best death bowlers who still have two overs to give.
   function saveChoices(state,i){
@@ -795,6 +855,7 @@
   function answer(value){
     const due=dueCall();if(!due||tooSoon())return;
     (s.calls||={})[due.key]=value;savers=[];
+    if(due.type==="follow"){if(value==="again"){s.followOn=true;s.logs.shift();tell(`${s.team} enforce the follow-on. ${s.opp} bat again.`);}if(s.playMode==="moments"){moment();return;}save();render();schedulePlayback();return;}
     if(due.type==="declare"){if(value==="declare")declare();if(s.playMode==="moments"){moment();return;}save();render();schedulePlayback();return;}
     if(typeof value==="string"&&value!=="captain"){s.tactic=value;stats(S=>S.match.plan(kind,due.bat?"bat":"bowl",s.tactic));}
     save();
@@ -805,8 +866,9 @@
   const ask=(title,body)=>`<section class="mx-ask" aria-labelledby="callTitle"><h2 id="callTitle">${title}</h2>${body}</section>`;
   function callHTML(due){
     const i=s.innings,plans=list=>`<div class="mx-options">${[...list,['auto','Auto','Game decides']].map(([key,label,hint])=>option(`data-answer="${key}"`,label,hint)).join('')}</div>`;
+    if(due.type==="follow")return ask("Make them bat again?",`<p class="mx-saved">You lead by ${leadOf(s.team)} · ${Math.ceil(ballsLeft()/6)} overs left in the match</p><div class="mx-options">${option('data-answer="again"','Follow on','They bat again now')}${option('data-answer="bat"','We bat','Rest the bowlers')}</div>`);
     if(due.type==="declare"){
-      const lead=(s.score[i]||0)+(i===2?s.score[0]||0:0)-(i?s.score[i===1?0:1]||0:0),left=Math.ceil(ballsLeft()/6);
+      const lead=leadOf(s.team),left=Math.ceil(ballsLeft()/6);
       return ask("Time to declare?",`<p class="mx-saved">${i?`${lead<0?`${-lead} behind`:`Lead ${lead}`}`:`${s.score[i]}/${s.wickets[i]}`} · ${left} overs left in the match</p><div class="mx-options">${option('data-answer="declare"','Declare','Go for the win')}${option('data-answer="bat"','Bat on','Safer, less time')}</div>`);
     }
     if(due.type==="save"){
@@ -864,18 +926,18 @@
   }
   const placeOf=()=>{const g=groundOf();return g?{key:g.key,country:g.country,name:g.name,city:g.city,surface:Grounds.describe(g).surface}:null};
   function tossHTML(){
-    const pitch=pitchOf(),fresh=!s.score.some(x=>x!==null),ours=s.firstBatTeam===s.team,rested=(s.rested||[]).map(n=>surname({n}));
+    const pitch=pitchOf(),fresh=!s.score.some(x=>x!==null),ours=s.firstBatTeam===s.team;
     if(!fresh)return '';
-    return `<div class="sx-toss"><p>${pitch.by?'':`<b>${esc(pitch.label)}.</b> ${esc(pitch.note)} `}${s.tossWon?'You won the toss.':`${esc(s.opp)} won the toss and chose to ${ours?'bowl':'bat'}.`}</p>${rested.length?`<p>${esc(s.opp)} rest ${esc(rested.join(', ').replace(/, ([^,]*)$/,' and $1'))}.</p>`:''}${s.tossWon?`<div class="sx-choice" role="group" aria-label="Toss decision"><button type="button" data-toss="bat" aria-pressed="${ours}">Bat first</button><button type="button" data-toss="field" aria-pressed="${!ours}">Bowl first</button></div>`:''}</div>`;
+    return `<div class="sx-toss"><p>${pitch.by?'':`<b>${esc(pitch.label)}.</b> ${esc(pitch.note)} `}${s.tossWon?'You won the toss.':`${esc(s.opp)} won the toss and chose to ${ours?'bowl':'bat'}.`}</p>${s.tossWon?`<div class="sx-choice" role="group" aria-label="Toss decision"><button type="button" data-toss="bat" aria-pressed="${ours}">Bat first</button><button type="button" data-toss="field" aria-pressed="${!ours}">Bowl first</button></div>`:''}</div>`;
   }
   function face(p,size=""){const A=typeof window!=="undefined"?window.CricketAvatar:null;return `<span class="mx-face ${size}">${A&&p?A.picture(p,window.cricketPortraits?.international?.[p.n],{mood:"still",whites:kind==="tests"}):''}</span>`}
   function inPlay(name){return (s?.picks||[]).find(p=>p.n===name)||(s?.oppXI||[]).find(p=>p.n===name)||null}
   const oversOf=balls=>`${Math.floor((balls||0)/6)}.${(balls||0)%6}`;
   // The score bar: who is batting, the score, and the one number that matters now.
   function scoreBar(i,target){
-    if(s.done)return [teamAt(0),teamAt(1)].map((t,k)=>{const played=[k,k+2].filter(n=>s.score[n]!=null);return `<div class="mx-final ${played.length>1?'many':''}"><b>${teamCode(t)}</b><strong>${played.map(n=>`${s.score[n]}/${s.wickets[n]}${s.declared?.[n]?'d':''}`).join(' & ')||'–'}</strong></div>`}).join('');
-    const runs=s.score[i]??0,left=limit*6-s.balls,lead=kind==="tests"?[0,2].reduce((n,k)=>n+(s.score[k]||0),0)-(s.score[1]||0):0;
-    const [label,value]=target!==null?["Need",kind==="tests"?`${Math.max(0,target-runs)}`:`${Math.max(0,target-runs)} off ${left}`]:kind!=="tests"?["Run rate",s.balls?(6*runs/s.balls).toFixed(2):"0.00"]:i===0?["Day",`${s.day} of 5`]:i===1?[lead>=0?"Trail by":"Lead by",Math.abs(lead)]:[lead>=0?"Lead by":"Trail by",Math.abs(lead)];
+    if(s.done)return [teamAt(0),teamAt(1)].map(t=>{const played=[0,1,2,3].filter(n=>s.score[n]!=null&&teamAt(n)===t);return `<div class="mx-final ${played.length>1?'many':''}"><b>${teamCode(t)}</b><strong>${played.map(n=>`${s.score[n]}/${s.wickets[n]}${s.declared?.[n]?'d':''}`).join(' & ')||'–'}</strong></div>`}).join('');
+    const runs=s.score[i]??0,left=limit*6-s.balls,lead=kind==="tests"?leadOf(teamAt(i)):0;
+    const [label,value]=target!==null?["Need",kind==="tests"?`${Math.max(0,target-runs)}`:`${Math.max(0,target-runs)} off ${left}`]:kind!=="tests"?["Run rate",s.balls?(6*runs/s.balls).toFixed(2):"0.00"]:i===0?["Day",`${s.day} of 5`]:[lead>=0?"Lead by":"Trail by",Math.abs(lead)];
     return `<div class="mx-team">${teamCode(teamAt(i))}</div><div class="mx-runs"><strong>${runs}/${s.wickets[i]??0}</strong><span>${oversOf(s.inningsBalls?.[i])} ov</span></div><div class="mx-need"><small>${label}</small><b>${value}</b></div>`;
   }
   function creaseHTML(i){

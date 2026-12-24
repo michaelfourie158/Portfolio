@@ -149,7 +149,7 @@ test("a wide adds a run without using a legal ball and appears in the live over"
   const saved={"cricket-tests-save-v1":JSON.stringify({team:"South Africa",opp:"India",stage:"Test 1 of 3",round:0,innings:0,firstBatTeam:"South Africa",score:[0,null,null,null],overs:[0,0,0,0],wickets:[0,0,0,0],extras:[0,0,0,0],balls:5,inningsBalls:[5,0,0,0],totalBalls:5,day:1,seed,logs:[],result:"",tactic:"balanced",picks:[],oppXI:[],batting:[[],[],[],[]],bowling:[[],[],[],[]],battingPair:[[0,1],[0,1],[0,1],[0,1]],overEvents:[[],[],[],[]],overEventNo:[0,-1,-1,-1]})};
   const game=browser("/cricket/tests/",.5,saved);game.click("[data-ball]");
   const state=JSON.parse(game.store.get("cricket-tests-save-v1"));
-  assert.equal(state.score[0],1);assert.equal(state.balls,5);assert.equal(state.totalBalls,5);
+  assert.ok(state.score[0]>=1&&state.score[0]<=5);assert.equal(state.extras[0],state.score[0]);assert.equal(state.balls,5);assert.equal(state.totalBalls,5);
   assert.deepEqual(state.overEvents[0],["Wd"]);
   assert.match(game.app.innerHTML,/Wd/);
 });

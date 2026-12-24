@@ -12,7 +12,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - Start new work on a fresh branch from `claude/cricket-real-grounds` (same as `main`, plus the latest notes).
 
 ## Next step
-Real match-ups, settling in, real scores and real grounds are live. Nothing picked yet. Idea: Test draws (rain, and the computer declaring; 14% of real Tests since 2015 are drawn, almost none here). Scores still vary less than real ones: spread about 32 against 37 in T20, and 54 against 71 in ODIs.
+Test draws and the photo fix are live. "Make it real" is built for T20, ODI and Tests and waits for Michael's go-ahead. Then the same for SA20, then Google Analytics (ask him to /compact first). Auto wins about 52% in T20 and ODI and 39% in Tests against full-strength sides. Scores vary less than real ones.
 
 - **Published 24 December, checked on the live site**: SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
 
@@ -60,11 +60,13 @@ Real match-ups, settling in, real scores and real grounds are live. Nothing pick
 - [x] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (published 24 December)
 - [x] Batters settle in, in every format, from real records (published 24 December; replaces "ODI: building an innings")
 - [x] Tune scores to real ones, including a Test pitch that wears (published 24 December)
-- [~] Player photos on the season screens show the whole head and shoulders (built 24 December on `claude/cricket-photo-crop`, not published yet)
-- [ ] Replace what is still made up (checked 24 December; suggested, Michael has not picked it yet). T20, ODI and Tests: other teams' group results are random (45/45/10), a Super Over adds up random numbers instead of playing six balls, opponents rest up to four of their best players to keep the games winnable, no stumpings, byes or leg byes, how batters get out is a fixed split for every format (real lbw: T20 6.5%, ODI 9.6%, Tests 15.5%), a random fielder takes each catch, no follow-on, tactic effects are chosen. SA20: pitch figures per ground and tactic effects are chosen, no stumpings, run outs 10% (real 5%), no real match-ups or settling in
+- [x] Player photos on the season screens show the whole head and shoulders (published 24 December)
+- [~] Make it real, T20, ODI and Tests (Michael asked 24 December; built on `claude/cricket-make-it-real`, not published yet): opponents always at full strength, other teams' matches played ball by ball with net run rate, six-ball Super Overs (every T20 tie, ODI knock-outs), real split of how wickets fall by format, spin or pace and stage, real catching rates, stumpings, byes, leg byes, runs on wides and no-balls, the follow-on. T20 and ODI run rates fitted again because full-strength sides had pushed T20 to 182
+- [ ] Make it real, SA20: pitch figures per ground are chosen by hand, no stumpings, run outs 10% (real 5%), no real match-ups or settling in. Needs a new engine version, and the same change in the server copy that replays Daily seasons
+- Stays a choice in every game: rating formulas and how much a tactic changes a ball. Records don't say what a captain was trying to do
 - [x] Test draws: rain, declarations and batting for the draw (published 24 December)
 - [x] Real grounds, with their own look (published 24 December)
-- [ ] Tests: wearing pitch, new ball and follow-on
+- [ ] Tests: new ball
 
 ## 5. Reasons to come back
 - [x] New hub page with "continue your game"

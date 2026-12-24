@@ -27,7 +27,7 @@ test("every ball and result is announced, and skipped balls are marked not live"
   assert.equal(balls().length, 1);
   const first = balls()[0];
   assert.equal(first.live, true);
-  assert.deepEqual(Object.keys(first).sort(), ["ball", "ballsLeft", "batter", "battingTeam", "battingUs", "bowler", "bowlingTeam", "format", "freeHit", "how", "innings", "live", "over", "runs", "score", "speed", "target", "type", "wickets", "fielder"].sort());
+  assert.deepEqual(Object.keys(first).sort(), ["ball", "ballsLeft", "batter", "bye", "behind", "battingTeam", "battingUs", "bowler", "bowlingTeam", "format", "freeHit", "how", "innings", "live", "over", "runs", "score", "speed", "target", "type", "wickets", "fielder"].sort());
   click("[data-quick]");
   assert.ok(balls().slice(1).every((b) => b.live === false));
   const last = balls().at(-1), result = events.filter((e) => e.type === "cricket:result");

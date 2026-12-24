@@ -14,6 +14,8 @@ const OUTCOMES = [
   ...[0, 1, 2, 3, 4, 6].map((runs) => ({ runs })), { type: "Wd", runs: 1 }, { type: "Nb" }, { type: "Nb", runs: 6 },
   ...["caught", "bowled", "lbw", "run out", null].map((how) => ({ type: "W", how, fielder: how === "caught" || how === "run out" ? "Virat Kohli" : null })),
   { type: "W", how: "caught", fielder: "Jasprit Bumrah" },
+  { type: "W", how: "caught", fielder: "Rishabh Pant", behind: true }, { type: "W", how: "stumped", fielder: "Rishabh Pant" },
+  ...["b", "lb"].flatMap((bye) => [1, 2, 4].map((runs) => ({ type: "bye", bye, runs }))),
 ];
 
 test("the ball goes somewhere that matches the result", () => {
@@ -31,6 +33,7 @@ test("the ball goes somewhere that matches the result", () => {
     const end = fx.ballAt(plan, 1), far = Math.hypot(end.x, end.y);
     if (plan.kind === "six") assert.ok(far > fx.R && top > 25, "six clears the rope in the air");
     else if (plan.kind === "four") assert.ok(far > fx.R && top < 4, "four runs along the ground");
+    else if (plan.kind === "bye" && d.runs === 4) assert.ok(far > fx.R && top < 4, "four byes reach the rope");
     else assert.ok(far < fx.R, `${plan.kind} stays inside the rope`);
     if (d.how === "caught") assert.ok(plan.catchBy === (d.fielder === d.bowler.name ? "bowler" : plan.chaser));
   }
