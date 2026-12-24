@@ -33,6 +33,22 @@
       bowl: { balanced: [1, 1, 1], pressure: [1.4, 1.1, 1.27], contain: [0.68, 0.8, 0.8] },
     },
   };
+  // T20 by phase (powerplay, middle, death): [fours, singles, wickets, sixes] in place of the base plan.
+  const T20_PHASES = [
+    { bat: { attack: [1.65, 0.95, 1.45, 1.65], defend: [0.62, 1.04, 0.62, 0.6] }, bowl: { pressure: [1.25, 0.95, 1.5, 1.1], contain: [0.82, 1.02, 0.76, 0.82] } },
+    { bat: { attack: [1.4, 0.95, 1.65, 1.4], defend: [0.68, 1.14, 0.55, 0.6] }, bowl: { pressure: [1.2, 0.95, 1.36, 1.2], contain: [0.86, 1, 0.76, 0.86] } },
+    { bat: { attack: [1.6, 0.95, 1.35, 1.75], defend: [0.62, 1.04, 0.65, 0.6] }, bowl: { pressure: [1, 0.95, 1.45, 1.4], contain: [0.88, 1.06, 0.85, 0.82] } },
+  ];
+  // How well a bowler lands yorkers: from -1 (badly) to 1 (very well).
+  const yorker = (p) => clamp(((p?.bwl ?? 60) - 85) / 10 + ((p?.phase?.[2]?.[1] || 0) > 0 ? 0.35 : 0), -1, 1);
+  function t20Plan(side, plan, phase, faced, bowler) {
+    let m = T20_PHASES[phase][side][plan];
+    if (!m) return [1, 1, 1, 1];
+    // A batter who is not set takes a big risk swinging at the death.
+    if (phase === 2 && plan === 'attack' && faced < FORMATS.t20.settle) m = [m[0] * 0.85, m[1], m[2] * 1.4, m[3] * 0.85];
+    if (phase === 2 && plan === 'contain') { const cut = 0.28 * yorker(bowler); m = [m[0] - cut, m[1], m[2], m[3] - cut]; }
+    return m;
+  }
   const PITCHES = [
     { key: 'flat', label: 'Flat pitch', note: 'Good for batting.', edge: 0.06, pace: 0, spin: 0, bat: true },
     { key: 'even', label: 'Even pitch', note: 'Something for everyone.', edge: 0, pace: 0, spin: 0, bat: true },
@@ -52,14 +68,16 @@
   }
 
   function odds(format, { batter, bowler, phase, batPlan, bowlPlan, faced = 0, pitch, target = false }) {
-    const f = FORMATS[format], bp = PLANS[format].bat[batPlan] || PLANS[format].bat.balanced, wp = PLANS[format].bowl[bowlPlan] || PLANS[format].bowl.balanced;
+    const f = FORMATS[format], t20 = format === 't20';
+    const bp = t20 ? t20Plan('bat', batPlan, phase, faced, bowler) : PLANS[format].bat[batPlan] || PLANS[format].bat.balanced;
+    const wp = t20 ? t20Plan('bowl', bowlPlan, phase, faced, bowler) : PLANS[format].bowl[bowlPlan] || PLANS[format].bowl.balanced;
     const bat = batter?.bat ?? 60, bwl = bowler?.bwl ?? 60, power = batter?.power ?? 60;
     const phases = format === 'tests' ? 0 : (batter?.phase?.[phase]?.[0] || 0) - (bowler?.phase?.[phase]?.[1] || 0);
     const surface = pitch ? pitch.edge - (isSpin(bowler) ? pitch.spin : pitch.pace) : 0;
     const settled = faced < 6 ? -0.05 : faced >= f.settle ? 0.05 : 0;
     const edge = clamp((bat - 82) * 0.007 - (bwl - 82) * 0.007 + phases + surface + settled - (target ? 0.01 : 0), -0.6, 0.4);
     const hitting = (power - 78) * (format === 'tests' ? 0.006 : 0.014);
-    let six = f.six[phase] * Math.exp(1.8 * edge + hitting * 1.3) * bp[0] * wp[0];
+    let six = f.six[phase] * Math.exp(1.8 * edge + hitting * 1.3) * (bp[3] ?? bp[0]) * (wp[3] ?? wp[0]);
     let four = f.four[phase] * Math.exp(1.1 * edge + hitting * 0.35) * bp[0] * wp[0];
     let two = f.two[phase], single = f.single[phase] * Math.exp(0.35 * edge) * bp[1] * wp[1], three = 0.006;
     const scale = Math.min(1, 0.95 / (six + four + two + single + three));
@@ -106,7 +124,20 @@
     const legal = free.filter((p) => canFinish(used, bowlers.indexOf(p), f.overs - over - 1, f.quota));
     return legal.length ? legal : free.length ? free : bowlers;
   }
-  function chooseBowler(format, legal, ballsOf, over, pitch, rnd) {
+  // T20: keep two overs each of the saved bowlers for overs 17 to 20. Only ever narrows the legal list.
+  function holdBack(legal, all, ballsOf, over, saved) {
+    const quota = FORMATS.t20.quota, held = (p) => saved.includes(p.id), left = (p) => quota - ballsOf(p.id);
+    if (over >= 16) {
+      const mine = legal.filter(held), most = Math.max(...mine.map(left));
+      return mine.length ? mine.filter((p) => left(p) === most) : legal;
+    }
+    const open = legal.filter((p) => !held(p) || left(p) > 12), used = all.map((p) => ballsOf(p.id) + (held(p) ? 12 : 0));
+    const safe = open.filter((p) => canFinish(used, all.findIndex((x) => x.id === p.id), 15 - over, quota));
+    return safe.length ? safe : open.length ? open : legal;
+  }
+  // saved: optional ids of two bowlers held for the death (T20), with all: every bowler in the side.
+  function chooseBowler(format, legal, ballsOf, over, pitch, rnd, saved, all) {
+    if (format === 't20' && saved?.length) legal = holdBack(legal, all || legal, ballsOf, over, saved);
     const phase = phaseOf(format, over);
     let best = null, top = -Infinity;
     for (const p of legal) {
@@ -122,7 +153,17 @@
   }
 
   // What a sensible captain does with the bat in this situation.
-  function autoBatting(format, { runs, wickets, balls, target, ballsLeftInMatch }) {
+  function t20Batting({ runs, wickets, balls, target, faced = 0 }) {
+    const left = Math.max(1, 120 - balls), rate = target ? (target - runs) * 6 / left : null, phase = phaseOf('t20', Math.floor(balls / 6));
+    if (rate !== null && rate > 10.5) return 'attack';
+    if (rate !== null && rate < 5.2) return 'defend';
+    if (phase === 0) return wickets < 2 ? 'attack' : 'balanced';
+    if (phase === 1) return wickets >= 6 ? 'defend' : 'balanced';
+    return faced >= FORMATS.t20.settle || wickets < 5 || left <= 12 ? 'attack' : 'balanced';
+  }
+  function autoBatting(format, state) {
+    if (format === 't20') return t20Batting(state);
+    const { runs, wickets, balls, target, ballsLeftInMatch } = state;
     if (format === 'tests') {
       if (!target) return 'balanced';
       const rate = (target - runs) * 6 / Math.max(1, ballsLeftInMatch);
@@ -130,15 +171,23 @@
     }
     const left = Math.max(1, FORMATS[format].overs * 6 - balls);
     if (target) {
-      const rate = (target - runs) * 6 / left, par = format === 't20' ? 9.4 : 6.3;
+      const rate = (target - runs) * 6 / left, par = 6.3;
       return rate > par ? 'attack' : rate < par * 0.55 ? 'defend' : 'balanced';
     }
-    return left <= (format === 't20' ? 24 : 60) && wickets < 8 ? 'attack' : 'balanced';
+    return left <= 60 && wickets < 8 ? 'attack' : 'balanced';
   }
-  function autoBowling(format, { runs, wickets, balls, target }) {
+  function t20Bowling({ runs, wickets, balls, target, bowler }) {
+    const phase = phaseOf('t20', Math.floor(balls / 6));
+    if (target && wickets < 8 && (target - runs) * 6 / Math.max(1, 120 - balls) < 7) return 'pressure';
+    if (phase === 0) return wickets < 3 ? 'pressure' : 'balanced';
+    return phase === 2 && yorker(bowler) > 0.2 ? 'contain' : 'balanced';
+  }
+  function autoBowling(format, state) {
+    if (format === 't20') return t20Bowling(state);
+    const { runs, wickets, balls, target } = state;
     if (format === 'tests' || !target) return 'balanced';
-    const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = format === 't20' ? 9.4 : 6.3;
+    const left = Math.max(1, FORMATS[format].overs * 6 - balls), rate = (target - runs) * 6 / left, par = 6.3;
     return rate < par * 0.8 && wickets < 8 ? 'pressure' : 'balanced';
   }
-  root.CricketEngine = Object.freeze({ FORMATS, PLANS, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl });
+  root.CricketEngine = Object.freeze({ FORMATS, PLANS, T20_PHASES, PITCHES, next, odds, deliver, legalBowlers, chooseBowler, autoBatting, autoBowling, phaseOf, isSpin, canBowl });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

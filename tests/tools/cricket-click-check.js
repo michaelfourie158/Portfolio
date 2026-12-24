@@ -38,7 +38,9 @@ const server = http.createServer((q, r) => {
     // Decisions and pauses are answered with a plain click so the match keeps moving.
     const moving = async () => {
       for (let i = 0; i < 4; i++) {
-        if (await has(".mx-options .mx-choice")) { await page.evaluate(() => document.querySelector(".mx-options .mx-choice")?.click()); await page.waitForTimeout(80); }
+        // The T20 call that asks for two bowlers: tick two, then confirm.
+        if (await has(".mx-savers")) { await page.evaluate(() => { for (const n of [0, 1]) document.querySelectorAll(".mx-savers .mx-choice")[n]?.click(); document.querySelector("[data-confirm]")?.click(); }); await page.waitForTimeout(80); }
+        else if (await has(".mx-options .mx-choice")) { await page.evaluate(() => document.querySelector(".mx-options .mx-choice")?.click()); await page.waitForTimeout(80); }
         else if (await has(".mx-go [data-click=paused].small, .mx-go [data-play].small")) { await page.evaluate(() => document.querySelector(".mx-go [data-click=paused].small, .mx-go [data-play].small")?.click()); await page.waitForTimeout(80); }
         else return;
       }

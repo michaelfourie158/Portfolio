@@ -55,7 +55,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - [ ] SA20 players get their own cartoon faces
 
 ## 4. A feel for each format
-- [ ] T20: powerplay and death-over calls
+- [~] T20: powerplay and death-over calls (built 24 December on `claude/cricket-t20-feel`, waiting for Michael's go-ahead)
 - [ ] ODI: building an innings
 - [ ] Tests: wearing pitch, new ball and follow-on
 
@@ -119,6 +119,9 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 ### A feel for each format
 - T20: powerplay and death-over decisions. ODI: building an innings, so early wickets matter. Tests: a pitch that wears, a new ball, follow-on.
 - Rules belong in `engine.js`. `tests/cricket-balance.test.js` checks that no single tactic wins everything, so run it after every rule change.
+
+- T20 calls: `pendingCall` in `play.js` works out the question from the saved state (batting at overs 0 and 16, bowling at 0, 6 and 16); answers sit in `s.calls`. Plan strength per phase is `T20_PHASES` in `engine.js`. In 1,500 simulated matches each, always Balanced wins 41%, sensible calls 59%, saving two weak bowlers 53%. Auto wins about 58%, so it plays nearly as well as a careful player.
+- Calls wait for the ball to land and ignore taps for 0.4 seconds. The unit tests have no animations, so check changes there in a real browser.
 
 ### Reasons to come back
 - Daily for every format: the same teams and seed for everyone each day. SA20's server replays the season to check a score. T20, ODI and Tests would need the same before they get a leaderboard.

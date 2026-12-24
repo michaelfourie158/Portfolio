@@ -34,6 +34,10 @@
   // What is on show in the draft. Not saved: a reload starts at the first card.
   let view = { id: null, slot: null, flip: true };
   let touching = false;
+  // The two bowlers ticked in an unanswered T20 call. Not saved.
+  let savers = [];
+  // When a call came up, so a tap meant for the button it replaced does not answer it.
+  let callKey = "", callAtMs = 0;
   let playbackTimer = null, playbackSpeed = kind === "t20" ? 1 : 2, playing = false;
   function load() {
     try {
@@ -63,7 +67,7 @@
   }
   function schedulePlayback() {
     if (typeof clearTimeout === "function") clearTimeout(playbackTimer); playbackTimer = null;
-    if (!playing || s.done || s.dashboard || document.hidden || typeof setTimeout !== "function") return;
+    if (!playing || s.done || s.dashboard || document.hidden || typeof setTimeout !== "function" || dueCall()) return;
     playbackTimer = setTimeout(() => {
       playbackTimer = null;
       if (!playing || s.done || s.dashboard || document.hidden) return;
@@ -208,7 +212,7 @@
     s.result = "";
     s.nextGroup = false;
     s.seriesNext = false;
-    s.tactic="balanced";s.bowler=null;s.momentStopCount=0;
+    s.tactic="balanced";s.bowler=null;s.momentStopCount=0;s.calls={};savers=[];
     s.done = false;
     save();
     render();
@@ -499,13 +503,13 @@
     const target=targetFor(i), wickets=s.wickets[i], ballsOf=id=>s.bowling[i].find(x=>x.id===id)?.balls||0;
     if(s.overEventNo[i]!==over){s.overEventNo[i]=over;s.overEvents[i]=[];}
     if(s.overBowlerNo!==over){
-      const legal=E.legalBowlers(kind,bowlers,ballsOf,s.previousBowlerId,over), wanted=batUs?null:legal.find(x=>x.id===s.bowler), chosen=wanted||E.chooseBowler(kind,legal,ballsOf,over,pitchOf(),rnd);
+      const legal=E.legalBowlers(kind,bowlers,ballsOf,s.previousBowlerId,over), wanted=batUs?null:legal.find(x=>x.id===s.bowler), chosen=wanted||E.chooseBowler(kind,legal,ballsOf,over,pitchOf(),rnd,batUs?null:savedFor(i),bowlers);
       s.overBowlerId=chosen?.id??null;s.overBowlerNo=over;s.previousBowlerId=s.overBowlerId;if(!batUs)s.bowler=null;
     }
     const bowler=bowlers.find(x=>x.id===s.overBowlerId);
-    const state={runs:s.score[i],wickets,balls:s.balls,target,ballsLeftInMatch:2700-s.totalBalls};
-    const plan=(ours,table,auto)=>ours&&intent in table?intent:ours&&intent!=="auto"?"balanced":auto(kind,state);
     let batterStat=batter&&s.batting[i].find(x=>x.id===batter.id);
+    const state={runs:s.score[i],wickets,balls:s.balls,target,ballsLeftInMatch:2700-s.totalBalls,faced:batterStat?.balls||0,bowler};
+    const plan=(ours,table,auto)=>ours&&intent in table?intent:ours&&intent!=="auto"?"balanced":auto(kind,state);
     const hit=E.deliver(kind,{batter,bowler,phase:E.phaseOf(kind,over),batPlan:plan(batUs,E.PLANS[kind].bat,E.autoBatting),bowlPlan:plan(!batUs,E.PLANS[kind].bowl,E.autoBowling),faced:batterStat?.balls||0,pitch:pitchOf(),target:!!target,freeHit:!!s.freeHit,fielders},rnd);
     const extra=hit.type==="Wd"||hit.type==="Nb", run=hit.runs, who=batter?`${bowler?`${bowler.n} to `:''}${batter.n}`:bats;
     if(!extra&&batter){
@@ -576,11 +580,11 @@
   }
   function moment() {
     const call=s.momentStopCount||0;
-    if(call>=3){s.momentStopCount=4;save();quickComplete();return;}
+    if(call>=3&&kind!=="t20"){s.momentStopCount=4;save();quickComplete();return;}
     const startInnings=s.innings,startDay=s.day;
     let targetBalls=null;
     if(kind==="tests")targetBalls=Math.min(2700,(s.day+1)*540);
-    else if(kind==="t20")targetBalls=(startInnings===0?(call===0?6:limit):6)*6;
+    else if(kind==="t20")targetBalls=s.balls<36?36:s.balls<96?96:limit*6;
     else if(startInnings===0)targetBalls=([10,40,limit][Math.min(call,2)])*6;
     else targetBalls=([10,40][Math.min(Math.max(0,call-1),1)])*6;
     const budget=kind==="tests"?650:limit*6+20;let attempts=0;
@@ -710,8 +714,61 @@
     const content=tab==="Fixtures"?fixturesHTML():tab==="Stats"?statsHTML():tab==="My XI"?`<section class="sx-squad"><div class="sx-squad-head"><h2>My XI</h2><p>Captain: ${esc(captain)}</p></div>${teamSheet(!s.done&&!s.score.some(x=>x!==null))}</section>`:`<div class="sx-season"><div class="sx-hero">${heroHTML()}</div><div class="sx-aside">${tableHTML()}<section class="sx-panel"><h2>Last result</h2>${played.length?`<ol class="sx-results">${resultRow(played.at(-1),played.length-1)}</ol>`:"<p>No matches played yet.</p>"}</section></div></div>`;
     return `${nav()}<section class="dx sx"><div class="dx-top sx-top"><a class="dx-back-link" href="/cricket/">‹ Games</a><h1>${esc(fmt)}</h1>${pictureSwitch()}<button type="button" class="dx-menu" data-menu aria-label="Menu"><i></i></button></div><div class="sx-tabs" role="group" aria-label="Season screens">${["Season","Fixtures","Stats","My XI"].map(n=>`<button type="button" data-dashboard-tab="${n}" aria-pressed="${tab===n}">${n}</button>`).join("")}</div>${content}</section>`;
   }
+  // T20 calls: where the match stops to ask, by balls bowled in the innings.
+  const callAt={bat:{0:"start",96:"finish"},bowl:{0:"start",36:"save",96:"finish"}};
+  // The question waiting for an answer, worked out from the state alone.
+  function pendingCall(state,batUs,target){
+    if(!state||state.done||state.playMode==="instant"||state.tactic==="auto")return null;
+    const i=state.innings,type=callAt[batUs?"bat":"bowl"][state.balls],key=`${i}:${type}`;
+    if(!type||state.calls?.[key]!==undefined||target!==null&&target-(state.score[i]||0)<=6)return null;
+    if(type==="save"&&saveChoices(state,i).length<2)return null;
+    return {type,key,bat:batUs};
+  }
+  function dueCall(){return kind==="t20"&&s?pendingCall(s,teamAt(s.innings)===s.team,targetFor(s.innings)):null;}
+  const bowled=(state,i,id)=>state.bowling?.[i]?.find(x=>x.id===id)?.balls||0;
+  // Up to four of the best death bowlers who still have two overs to give.
+  function saveChoices(state,i){
+    const worth=p=>p.bwl+(p.phase?.[2]?.[1]||0)*90;
+    return (state.picks||[]).filter(p=>E.canBowl(p)&&bowled(state,i,p.id)<=E.FORMATS.t20.quota-12).sort((a,b)=>worth(b)-worth(a)).slice(0,4);
+  }
+  function savedFor(i){const ids=s.calls?.[`${i}:save`];return Array.isArray(ids)?ids:null;}
+  function tooSoon(){return typeof window!=="undefined"&&!!window.MatchFX&&Date.now()-callAtMs<400;}
+  function answer(value){
+    const due=dueCall();if(!due||tooSoon())return;
+    (s.calls||={})[due.key]=value;savers=[];
+    if(typeof value==="string"&&value!=="captain"){s.tactic=value;stats(S=>S.match.plan(kind,due.bat?"bat":"bowl",s.tactic));}
+    save();
+    if(s.playMode==="moments"){moment();return;}
+    render();schedulePlayback();
+  }
+  const option=(attr,label,hint,extra="")=>`<button type="button" class="mx-choice" ${attr}${extra}><b>${label}</b><span>${hint}</span></button>`;
+  const ask=(title,body)=>`<section class="mx-ask" aria-labelledby="callTitle"><h2 id="callTitle">${title}</h2>${body}</section>`;
+  function callHTML(due){
+    const i=s.innings,plans=list=>`<div class="mx-options">${[...list,['auto','Auto','Game decides']].map(([key,label,hint])=>option(`data-answer="${key}"`,label,hint)).join('')}</div>`;
+    if(due.type==="save"){
+      const choices=saveChoices(s,i);savers=savers.filter(id=>choices.some(p=>p.id===id));
+      return ask("Who do we save for the last four overs?",`<div class="mx-options mx-savers" role="group" aria-label="Pick two bowlers">${choices.map(p=>option(`data-saver="${p.id}"`,esc(surname(p)),`${E.isSpin(p)?'Spin':'Pace'}${s.showRatings===false?'':` ${p.bwl}`} · ${Math.floor((E.FORMATS.t20.quota-bowled(s,i,p.id))/6)} overs left`,` aria-pressed="${savers.includes(p.id)}"`)).join('')}</div><div class="mx-act mx-confirm"><button type="button" class="mx-main" data-confirm ${savers.length===2?'':'disabled'}>Save two</button><button type="button" class="mx-choice" data-answer="captain">Captain picks</button></div>`);
+    }
+    if(due.bat){
+      if(due.type==="start")return ask("Powerplay: how do we start?",plans([['attack','Attack','More fours, more risk'],['balanced','Balanced','A bit of both'],['defend','Rotate','Safe, fewer fours']]));
+      const xi=lineup(i),set=(s.battingPair?.[i]||[0,1]).filter(ix=>(s.batting?.[i]?.find(x=>x.id===xi[ix]?.id)?.balls||0)>=E.FORMATS.t20.settle).length;
+      return ask("Last four overs: how do we finish?",plans([['attack','Attack',['New batters, big risk','One is set, some risk','Both set, go big'][set]],['balanced','Balanced',set?'Pick your moments':'Let them settle in'],['defend','Rotate','Safer, fewer runs']]));
+    }
+    if(due.type==="start")return ask("Powerplay: how do we bowl?",plans([['pressure','Hunt','Wickets, but fours'],['balanced','Balanced','A bit of both'],['contain','Contain','Safer, fewer wickets']]));
+    const names=(savedFor(i)||[]).map(id=>s.picks.find(p=>p.id===id)).filter(p=>p&&bowled(s,i,p.id)<E.FORMATS.t20.quota).map(p=>esc(surname(p)));
+    return ask("Last four overs: what do we bowl?",`${names.length?`<p class="mx-saved">Saved to bowl: ${names.join(' and ')}</p>`:''}${plans([['contain','Yorkers','Needs a good bowler'],['balanced','Mix it up','A bit of both'],['pressure','Slower balls','Wickets, but sixes']])}`);
+  }
+  // Labels for the plan buttons. T20 hints follow the phase of the innings.
+  function planList(isBatUs){
+    const list=isBatUs?[['defend',kind==='tests'?'Defend':'Rotate','Safe singles'],['balanced','Balanced','Play each ball'],['attack','Attack','Go for it'],['auto','Auto','Reads it']]:[['contain','Contain','Fewer runs'],['balanced','Balanced','Steady'],['pressure','Hunt','Wickets'],['auto','Auto','Reads it']];
+    if(kind!=='t20')return list;
+    const at=E.phaseOf(kind,Math.floor(s.balls/6));
+    if(isBatUs)list[2][2]=['Gaps open','Risky now','Finish it'][at];
+    else if(at===2){list[0].splice(1,2,'Yorkers','Fewer fours');list[2].splice(1,2,'Slower','Slow balls');}
+    return list;
+  }
   function captainPanel(i,isBatUs){
-    const plans=isBatUs?[['defend',kind==='tests'?'Defend':'Rotate','Safe singles'],['balanced','Balanced','Play each ball'],['attack','Attack','Go for it'],['auto','Auto','Reads it']]:[['contain','Contain','Fewer runs'],['balanced','Balanced','Steady'],['pressure','Hunt','Wickets'],['auto','Auto','Reads it']];
+    const plans=planList(isBatUs);
     const current=plans.some(x=>x[0]===s.tactic)?s.tactic:'balanced';
     let choice='';
     if(isBatUs){
@@ -751,7 +808,7 @@
     if(s?.done&&!s.dashboard&&fx?.pending()){fx.after("done",render);return;}
     const expanded = [...(app.querySelectorAll?.(".mx-card details") || [])].map((node) => node.open);
     const active = document.activeElement;
-    const focusKey=["play","speed","ball","over","moment","plan","bowler","nextIn","toss","move","show","slotBy","pictures","pick","dashboardTab"].find(k=>active?.dataset?.[k]!==undefined), attr=focusKey&&"data-"+focusKey.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
+    const focusKey=["answer","saver","play","speed","ball","over","moment","plan","bowler","nextIn","toss","move","show","slotBy","pictures","pick","dashboardTab"].find(k=>active?.dataset?.[k]!==undefined), attr=focusKey&&"data-"+focusKey.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
     const focusTarget = active?.id ? `#${active.id}` : focusKey ? (active.dataset[focusKey]===""||focusKey==="pick"?`[${attr}]`:`[${attr}="${active.dataset[focusKey]}"]`) : null;
     document.body?.classList?.toggle("drafting",!s||!s.draftReady);
     document.body?.classList?.toggle("match-active",!!s&&!!s.draftReady&&!s.dashboard);
@@ -799,19 +856,25 @@
     const xiPanel=`<details class="panel"><summary>My XI · captain ${esc(s.picks.find(x=>s.captain!==null&&x.id===Number(s.captain))?.n||'not set')}</summary><p class="note">Batting positions are ordered top to tail · choose a captain for the team card.</p><label class="captain">Captain <select id="captain">${s.picks.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${p.id}" ${s.captain!==null&&Number(s.captain)===p.id?'selected':''}>${p.slot}. ${esc(p.n)} · ${esc(p.role)}</option>`).join('')}</select></label></details>`;
     const historyPanel=s.history?.length?`<details class="panel"><summary>Completed match record · ${s.history.length}</summary>${s.history.map(h=>`<p><b>${esc(h.stage)}</b> vs ${esc(h.opponent)} · ${esc(h.result)} · ${h.score.filter(x=>x!==null).join('–')}</p>`).join('')}</details>`:"";
     const pictures=typeof window!=="undefined"&&window.CricketAvatar?`<button type="button" data-pictures>${window.CricketAvatar.mode()==="photos"?"Show cartoons":"Show photos"}</button>`:'';
+    // A call waits until the last ball has landed.
+    const due=s.done||fx?.waiting?.()?null:dueCall(), arrived=due&&callKey!==due.key;
+    if(arrived)callAtMs=Date.now();
+    callKey=due?due.key:"";
     const go=`<div class="mx-act mx-go">${playing?'<button type="button" class="mx-main" data-play aria-pressed="true">Pause</button>':'<button type="button" class="mx-main" data-ball>Play ball</button><button type="button" class="small" data-play aria-pressed="false">Auto</button>'}<button type="button" class="small" data-speed aria-label="Playback speed ${playbackSpeed}×">${playbackSpeed}×</button></div>`;
     const held=[".mx-score",".mx-now",".mx-tables"],node=q=>app.querySelector?.(q),before=held.map(q=>node(q)?.innerHTML),scrolled=node(".mx-card")?.scrollTop||0;
     if(document.body?.dataset)document.body.dataset.format=kind;
     fx?.setup({format:kind,player:inPlay,squad:team=>(team===s.team?s.picks:team===s.opp?s.oppXI:[]).slice().sort((a,b)=>b.ov-a.ov)});
-    app.innerHTML=`<div class="mx-score" role="group" aria-label="Score">${scoreBar(i,target)}</div><div class="mx-panel">${s.done?resultCard:`<div class="mx-now">${creaseHTML(i)}</div>${captainPanel(i,isBatUs)}${go}`}</div><aside class="mx-card" aria-label="Scorecard"><div class="mx-card-top"><h2>Scorecard</h2>${pictures}<button type="button" class="mx-close" data-card-close>Close</button></div><div class="mx-tables"><p class="mx-state">${esc(s.stage)} · ${esc(pitchOf().label)} · ${s.done?'Full time':`${esc(remaining)} · ${phase(Math.floor(s.balls/6))}`}</p>${scorecards}${moments}</div>${xiPanel}${historyPanel}${groupTable}${opponentCard}</aside>`;
+    app.innerHTML=`<div class="mx-score" role="group" aria-label="Score">${scoreBar(i,target)}</div><div class="mx-panel">${s.done?resultCard:`<div class="mx-now">${creaseHTML(i)}</div>${due?callHTML(due):captainPanel(i,isBatUs)+go}`}</div><aside class="mx-card" aria-label="Scorecard"><div class="mx-card-top"><h2>Scorecard</h2>${pictures}<button type="button" class="mx-close" data-card-close>Close</button></div><div class="mx-tables"><p class="mx-state">${esc(s.stage)} · ${esc(pitchOf().label)} · ${s.done?'Full time':`${esc(remaining)} · ${phase(Math.floor(s.balls/6))}`}</p>${scorecards}${moments}</div>${xiPanel}${historyPanel}${groupTable}${opponentCard}</aside>`;
     // Keep the old numbers on screen until the ball has landed, so the score never gives it away.
     if(fx&&!s.done&&before[0]!==undefined){
       const after=held.map(q=>node(q)?.innerHTML),swap=list=>held.forEach((q,n)=>{const el=node(q);if(el&&list[n]!==undefined)el.innerHTML=list[n];});
-      if(fx.after("shown",()=>{if(!s?.done&&!s?.dashboard)swap(after);}))swap(before);
+      if(fx.after("shown",()=>{if(s?.done||s?.dashboard)return;if(!due&&dueCall())render();else swap(after);}))swap(before);
     }
     const card=node(".mx-card");if(card)card.scrollTop=scrolled;
     [...(app.querySelectorAll?.(".mx-card details") || [])].forEach((node, index) => { node.open = !!expanded[index]; });
-    if (focusTarget) app.querySelector?.(focusTarget)?.focus?.({preventScroll:true});
+    const kept=focusTarget&&app.querySelector?.(focusTarget);
+    if(kept)kept.focus?.({preventScroll:true});
+    else if(due&&!document.body?.classList?.contains?.("card-open"))app.querySelector?.(".mx-ask .mx-choice")?.focus?.({preventScroll:true});
   }
   app.addEventListener("click", (e) => {
     const team = e.target.closest("[data-team]");
@@ -831,20 +894,23 @@
     if(e.target.closest("[data-hold-redraw]")){s.draft.heldId=shown().id;redraw(true);return;}
     const move=e.target.closest("[data-move]");if(move){const [slot,by]=move.dataset.move.split(",").map(Number);moveSlot(slot,by);return;}
     const toss=e.target.closest("[data-toss]");if(toss){if(s.tossWon&&!s.score.some(x=>x!==null)){s.firstBatTeam=toss.dataset.toss==="bat"?s.team:s.opp;save();render();}return;}
+    const reply=e.target.closest("[data-answer]");if(reply){answer(reply.dataset.answer);return;}
+    const saver=e.target.closest("[data-saver]");if(saver){if(tooSoon())return;const id=Number(saver.dataset.saver);savers=savers.includes(id)?savers.filter(x=>x!==id):[...savers,id].slice(-2);render();return;}
+    if(e.target.closest("[data-confirm]")){if(savers.length===2)answer(savers.slice());return;}
     const plan=e.target.closest("[data-plan]");if(plan){s.tactic=plan.dataset.plan;stats(S=>S.match.plan(kind,teamAt(s.innings)===s.team?"bat":"bowl",s.tactic));save();render();return;}
     const bowlerPick=e.target.closest("[data-bowler]");if(bowlerPick){s.bowler=bowlerPick.dataset.bowler===""?null:Number(bowlerPick.dataset.bowler);save();render();return;}
     const nextIn=e.target.closest("[data-next-in]");if(nextIn){s.nextIn=Number(nextIn.dataset.nextIn);save();render();return;}
     if(e.target.closest("[data-rating-toggle]")){s.showRatings=s.showRatings===false;save();render();return;}
     if(e.target.closest("[data-start]")){if(s.picks.length===11&&s.picks.some(p=>p.role==="WK")&&s.picks.filter(E.canBowl).length>=5){s.draftReady=true;track("season_start",{captain:s.picks.find(p=>p.id===Number(s.captain))?.n});beginMatch();toTop();}return;}
     if(e.target.closest("[data-live]")){s.dashboard=false;s.playMode="live";statsStart("live");playing=true;save();render();toTop();schedulePlayback();return;}
-    if(e.target.closest("[data-moments]")){stopPlayback();s.dashboard=false;s.playMode="moments";statsStart("moments");save();moment();toTop();return;}
+    if(e.target.closest("[data-moments]")){stopPlayback();s.dashboard=false;s.playMode="moments";statsStart("moments");save();if(dueCall())render();else moment();toTop();return;}
     if(e.target.closest("[data-instant]")){stopPlayback();s.dashboard=false;s.playMode="instant";statsStart("instant");if(!s.score.some(x=>x!==null))s.tactic="auto";quickComplete();toTop();return;}
     if(e.target.closest("[data-card-close]")){showCard(false);return;}
     if(e.target.closest("[data-pictures]")){const A=window.CricketAvatar;A.setMode(A.mode()==="photos"?"cartoon":"photos");render();return;}
     if(e.target.closest(".mx-skip summary")){stopPlayback();return;}
     if(e.target.closest("[data-play]")){playing=!playing;render();schedulePlayback();return;}
     if(e.target.closest("[data-speed]")){playbackSpeed=playbackSpeed===1?2:playbackSpeed===2?4:1;render();schedulePlayback();return;}
-    if (e.target.closest("[data-ball]")) {stopPlayback();ball(s.tactic);}
+    if (e.target.closest("[data-ball]")) {stopPlayback();if(dueCall()&&typeof window!=="undefined"&&window.MatchFX?.waiting())return;ball(s.tactic);}
     for (const [hook, skip] of [["over","over"],["moment","moment"],["session","session"],["quick","instant"]]) if (e.target.closest(`[data-${hook}]`)) stats(S=>S.match.skip(kind,skip));
     if (e.target.closest("[data-over]")) {stopPlayback();over();}
     if (e.target.closest("[data-moment]")) {stopPlayback();moment();}

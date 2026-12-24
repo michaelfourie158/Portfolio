@@ -378,23 +378,28 @@ test("a drafted XI reaches the season fixture and each match mode has a distinct
   assert.match(game.app.innerHTML,/Key Moments/);
   assert.match(game.app.innerHTML,/Instant Result/);
   game.click("[data-moments]");
+  assert.match(game.app.innerHTML,/callTitle/);
+  game.click("[data-answer]",{answer:"balanced"});
   assert.ok(JSON.parse(game.store.get("cricket-t20-save-v1")).balls>0);
   game.click("[data-instant]");
   assert.equal(JSON.parse(game.store.get("cricket-t20-save-v1")).done,true);
   assert.match(game.app.innerHTML,/completed-result/);
 });
 
-test("Key Moments uses at most four resumable stops in limited and Test matches", () => {
-  for(const route of ["t20","tests"]){
+test("Key Moments uses a few resumable stops in limited and Test matches", () => {
+  // T20 stops at overs 6 and 16 of each innings, where its calls are, and at each innings end.
+  for(const [route,most] of [["t20",6],["tests",4]]){
     const game=browser(`/cricket/${route}/`,.4);
     game.click("[data-team]",{team:"India"});game.draft(false);game.click("[data-moments]");
+    // T20 opens with the powerplay call, and the answer plays on to the next stop.
+    if(route==="t20")game.click("[data-answer]",{answer:"balanced"});
     let state=JSON.parse(game.store.get(`cricket-${route}-save-v1`));
     assert.equal(state.momentStopCount,1);
     const resumed=browser(`/cricket/${route}/`,.6,Object.fromEntries(game.store));
     let stops=1;
-    while(!JSON.parse(resumed.store.get(`cricket-${route}-save-v1`)).done&&stops<4){resumed.click("[data-moment]");stops++;}
+    while(!JSON.parse(resumed.store.get(`cricket-${route}-save-v1`)).done&&stops<most){resumed.click("[data-moment]");stops++;}
     state=JSON.parse(resumed.store.get(`cricket-${route}-save-v1`));
-    assert.equal(state.done,true,`${route} should reach a completed result by the fourth key moment`);
-    assert.ok(stops<=4);
+    assert.equal(state.done,true,`${route} should reach a completed result by stop ${most}`);
+    assert.ok(stops<=most);
   }
 });

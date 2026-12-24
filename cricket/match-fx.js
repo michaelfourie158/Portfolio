@@ -756,7 +756,7 @@
     if (d.live === false) {
       if (plan.wheel) (wheels[key] ||= []).push(plan.wheel);
       current = null; clearBurst(); ui.tag.hidden = true; showLegend();
-      const text = `${d.battingTeam} are ${d.score} for ${d.wickets} after ${d.over}.${d.ball} overs.`;
+      const text = `${d.battingTeam} are ${d.score} for ${d.wickets} after ${d.ball > 5 ? d.over + 1 : `${d.over}.${d.ball}`} overs.`;
       if (ui.talk.textContent !== text) say(text);
       if (!raf) raf = root.requestAnimationFrame(frame);
       return;

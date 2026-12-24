@@ -105,3 +105,11 @@ body[data-international] .slot .move button{width:38px;height:38px;border:1px so
 body[data-international] .slot .move button:disabled{opacity:.35;cursor:default}
 @media(max-width:520px){body[data-international] .plan-row{gap:6px}body[data-international] .plan-row button{padding:6px;text-align:center}body[data-international] .plan-row span{display:none}body[data-international] .plan-row b{font-size:13px}}
 @media(max-width:520px){body[data-international] .offer .scope{display:none}body[data-international] .draft-row{display:block}body[data-international] .draft-row h2{margin:0 0 8px}body[data-international] .draft-row .controls{display:flex;flex-wrap:nowrap;gap:6px;justify-content:space-between}body[data-international] .draft-row .controls>*{padding-inline:9px;white-space:nowrap}}
+/* T20 calls (play.js): ticked bowlers, the confirm row and tighter spacing on small phones. */
+body.match-active .mx-options .mx-choice[aria-pressed=true]{background:#fff;color:#0b2a1f;box-shadow:0 5px 0 #9fc4b3}
+body.match-active .mx-ask .mx-options{max-height:none;overflow:visible}
+body.match-active .mx-saved{margin:0;font-size:14px;font-weight:700}
+.mx-confirm .mx-choice{flex:none;min-height:50px;padding:0 10px;font:700 14px/1.2 Barlow,system-ui,sans-serif}
+body.match-active:not(#_) .mx-confirm .mx-main{min-height:50px;font-size:26px}
+body.match-active:not(#_) .mx-confirm .mx-main:disabled{opacity:.5}
+@media(max-height:740px) and (max-width:899px){body.match-active:not(#_) .mx-ask{gap:7px}body.match-active:not(#_) .mx-ask h2{font-size:22px}body.match-active:not(#_) .mx-options{gap:9px 7px}body.match-active:not(#_) .mx-options .mx-choice{min-height:46px;padding:4px 8px}body.match-active:not(#_) .mx-choice b{font-size:19px}}
