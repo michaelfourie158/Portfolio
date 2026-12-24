@@ -5,7 +5,7 @@ const vm = require("node:vm");
 require("../cricket/players.js");
 require("../cricket/engine.js");
 
-const source = ["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n");
+const source = ["sa20/phase1-core.js", "players.js", "grounds.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n");
 const script = new vm.Script(source);
 const TEAMS = ["South Africa", "India", "Australia", "England", "New Zealand", "Pakistan", "Sri Lanka", "West Indies"];
 const KINDS = ["t20", "odi", "tests"];

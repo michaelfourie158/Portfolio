@@ -437,12 +437,31 @@
     odi: { sky: ["#5bb4ee", "#cfeaf8"], stand: "#2d6a86", rail: "#fffdf6", edge: "#1c5b3b", turf: ["#36a55f", "#4cc274"], people: ["#ffd23f", "#e8f3ec", "#e2503f", "#1d5f7e", "#7fd0f0", "#ffffff"] },
     tests: { sky: ["#e9dcb8", "#fbf5e3"], stand: "#8d8467", rail: "#fffdf6", edge: "#4c7a4a", turf: ["#5aa35a", "#74ba6b"], people: ["#fffdf6", "#efe4c4", "#6f674e", "#c9b78a", "#a04a3b", "#ffffff"] },
   };
+  // At real grounds the pitch looks dry where spin does well and green where pace does.
+  const PITCH = { dry: "#d9a765", green: "#c3c98a" };
+  const turfOf = (look, place) => place?.surface === "dry" ? look.turf.map((c) => mixed(c, "#c9b04f", 0.22)) : look.turf;
+  function mixed(a, b, t) {
+    const n = (c, i) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+    return "#" + [0, 1, 2].map((i) => Math.round(n(a, i) * (1 - t) + n(b, i) * t).toString(16).padStart(2, "0")).join("");
+  }
+  // A small picture of the ground, for the page before a match.
+  function backdrop(g, { w, h, format, ground: place }) {
+    const look = SCENES[format] || SCENES.t20, rail = h * 0.72, dots = prng(77), fill = g.createLinearGradient(0, rail, 0, h);
+    root.CricketGroundArt?.paint(g, place.key, { w, horizon: rail, mode: format, country: place.country });
+    const curve = (y) => { g.beginPath(); g.moveTo(0, y + 14); g.quadraticCurveTo(w / 2, y - 14, w, y + 14); };
+    curve(rail); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = look.stand; g.fill();
+    for (let i = 0; i < w * 0.7; i++) { g.fillStyle = pick(look.people, dots); g.beginPath(); g.arc(dots() * w, rail + 14 + dots() * (h - rail), 1.8, 0, 7); g.fill(); }
+    fill.addColorStop(0, turfOf(look, place)[0]); fill.addColorStop(1, turfOf(look, place)[1]);
+    g.fillStyle = fill; g.beginPath(); g.ellipse(w / 2, h + 20, w * 0.62, h * 0.14 + 20, 0, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+    curve(rail); g.strokeStyle = look.rail; g.lineWidth = 2.5; g.stroke();
+  }
   function paintGround() {
-    const look = SCENES[scene] || SCENES.t20, top = CY - (R + 6) * TILT * K, rail = Math.max(16, top - 6);
+    const place = options.ground || null, look = SCENES[scene] || SCENES.t20, art = place && root.CricketGroundArt, top = CY - (R + 6) * TILT * K, rail = Math.max(16, top - 6);
     let g; [ground, g] = layer();
     const fill = (from, to, colours) => { const f = g.createLinearGradient(0, from, 0, to); f.addColorStop(0, colours[0]); f.addColorStop(1, colours[1]); return f; };
     g.fillStyle = fill(0, top + 40, look.sky); g.fillRect(0, 0, W, H);
-    if (scene === "odi") { g.fillStyle = "#fff3b0"; g.beginPath(); g.arc(W * 0.5, rail * 0.45, 12, 0, 7); g.fill(); }
+    if (art) art.paint(g, place.key, { w: W, horizon: rail, mode: scene || "t20", country: place.country });
+    else if (scene === "odi") { g.fillStyle = "#fff3b0"; g.beginPath(); g.arc(W * 0.5, rail * 0.45, 12, 0, 7); g.fill(); }
     const bowl = () => { g.beginPath(); g.moveTo(0, rail + 26); g.quadraticCurveTo(W / 2, rail - 26, W, rail + 26); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); };
     bowl(); g.fillStyle = look.stand; g.fill();
     g.beginPath(); g.moveTo(0, rail + 26); g.quadraticCurveTo(W / 2, rail - 26, W, rail + 26); g.strokeStyle = look.rail; g.lineWidth = 3; g.stroke();
@@ -454,12 +473,12 @@
       for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(x - 21 + (i % 5) * 10.5, y - 5 + (i > 4 ? 10 : 0), 3.6, 0, 7); g.fill(); }
     }
     oval(g, R + 3); g.fillStyle = look.edge; g.fill();
-    oval(g, R); g.save(); g.clip(); g.fillStyle = fill(CY - R * TILT * K, CY + R * TILT * K, look.turf); g.fillRect(0, 0, W, H);
+    oval(g, R); g.save(); g.clip(); g.fillStyle = fill(CY - R * TILT * K, CY + R * TILT * K, turfOf(look, place)); g.fillRect(0, 0, W, H);
     g.fillStyle = "rgba(255,255,255,.07)"; for (let i = -8; i < 8; i += 2) g.fillRect(W / 2 + i * 9 * K, 0, 9 * K, H);
     g.restore();
     oval(g, R - 2); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
     oval(g, 40); g.lineWidth = 1.5; g.setLineDash([6, 7]); g.strokeStyle = "rgba(255,255,255,.7)"; g.stroke(); g.setLineDash([]);
-    g.fillStyle = "#e2c78a"; g.beginPath(); g.moveTo(X({ x: -4.6 }), Y({ y: -23 })); g.lineTo(X({ x: 4.6 }), Y({ y: -23 })); g.lineTo(X({ x: 6 }), Y({ y: 21 })); g.lineTo(X({ x: -6 }), Y({ y: 21 })); g.fill();
+    g.fillStyle = PITCH[place?.surface] || "#e2c78a"; g.beginPath(); g.moveTo(X({ x: -4.6 }), Y({ y: -23 })); g.lineTo(X({ x: 4.6 }), Y({ y: -23 })); g.lineTo(X({ x: 6 }), Y({ y: 21 })); g.lineTo(X({ x: -6 }), Y({ y: 21 })); g.fill();
     g.strokeStyle = "#fff"; g.lineWidth = 1.6;
     for (const y of [-16.5, 14.5]) { g.beginPath(); g.moveTo(X({ x: -4.6 }), Y({ y })); g.lineTo(X({ x: 4.6 }), Y({ y })); g.stroke(); }
     const dots = prng(77);
@@ -806,6 +825,6 @@
   root.addEventListener("cricket:result", (e) => onResult(e.detail));
   root.addEventListener("pointerdown", () => sound.wake(), { passive: true });
   doc.addEventListener("visibilitychange", () => { if (doc.hidden) { finish(); if (pendingResult) flushResult(); } else if (ui) { wake(); } });
-  root.MatchFX = { ...api, after, pending: () => !!pendingResult, waiting: () => !!current && !current.shown, setup(o) { options = o || {}; if (o && o.format && o.format !== scene) { scene = o.format; if (W) { paintGround(); draw(clock()); } } }, setReduced(v) { reducedOverride = v; }, state: () => ({ active: !!current && !current.done, revealed: !!current && current.shown, particles: particles.length, running: !!raf, dur: current && current.dur }) };
+  root.MatchFX = { ...api, after, pending: () => !!pendingResult, waiting: () => !!current && !current.shown, backdrop, setup(o) { const was = options.ground?.key; options = o || {}; if (o && o.format && (o.format !== scene || o.ground?.key !== was)) { scene = o.format; if (W) { paintGround(); draw(clock()); } } }, setReduced(v) { reducedOverride = v; }, state: () => ({ active: !!current && !current.done, revealed: !!current && current.shown, particles: particles.length, running: !!raf, dur: current && current.dur }) };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : null);

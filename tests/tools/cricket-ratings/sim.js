@@ -4,7 +4,7 @@ const test = (()=>{});
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const script = new vm.Script(["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync((process.env.R||"")+"cricket/"+f, "utf8")).join("\n").replace("return { type: 'Wd', runs: 1 };","{COUNT(situation,'wide');return { type: 'Wd', runs: 1 };}").replace("return { type: 'Nb', runs: 1 };","{COUNT(situation,'nb');return { type: 'Nb', runs: 1 };}").replace("const o = odds(format, situation);","const o = odds(format, situation);COUNT(situation,'ball',o);").replace(/const FORMATS = \{[\s\S]*?\n  \};/,m=>process.env.F?"const FORMATS = "+process.env.F+";":m).replace(/(const FORMATS = )/,"$1"));
+const script = new vm.Script(["sa20/phase1-core.js", "players.js", "grounds.js","engine.js", "play.js"].map((f) => fs.readFileSync((process.env.R||"")+"cricket/"+f, "utf8")).join("\n").replace("return { type: 'Wd', runs: 1 };","{COUNT(situation,'wide');return { type: 'Wd', runs: 1 };}").replace("return { type: 'Nb', runs: 1 };","{COUNT(situation,'nb');return { type: 'Nb', runs: 1 };}").replace("const o = odds(format, situation);","const o = odds(format, situation);COUNT(situation,'ball',o);").replace(/const FORMATS = \{[\s\S]*?\n  \};/,m=>process.env.F?"const FORMATS = "+process.env.F+";":m).replace(/(const FORMATS = )/,"$1"));
 
 // Drafting is the slow part, so each format drafts a few sides once and replays matches with them.
 const SIDES = 10, sides = {};

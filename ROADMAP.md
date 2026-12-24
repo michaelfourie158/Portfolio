@@ -60,7 +60,7 @@ Real match-ups, settling in and real scores are live. Nothing picked yet. Ideas:
 - [x] Real match-ups: each batter against spin and pace, and by hand against each kind of bowling (published 24 December)
 - [x] Batters settle in, in every format, from real records (published 24 December; replaces "ODI: building an innings")
 - [x] Tune scores to real ones, including a Test pitch that wears (published 24 December)
-- [ ] Idea: real grounds
+- [~] Real grounds, with their own look (built 24 December on `claude/cricket-real-grounds`, not published yet)
 - [ ] Tests: wearing pitch, new ball and follow-on
 
 ## 5. Reasons to come back
@@ -142,6 +142,11 @@ How Michael likes to work: plain language, honest opinions rather than agreement
 ### Real scores
 - `FORMATS` in `engine.js` is fitted by `tests/tools/cricket-ratings/fit.js` (its README has the steps). Refit after any change that moves scores, instead of nudging numbers by hand.
 - Fitted on half Auto, half Balanced play. Real Test wear by innings, for spin and pace, is `WEAR`. Real draws (14% since 2015) hardly happen here, because there is no rain and the computer never declares.
+
+### Real grounds
+- `cricket/grounds.js` is generated (see `tests/tools/cricket-ratings/README.md`); `cricket/ground-art.js` draws 20 famous grounds, and a general look for each country for the rest. The drawings are simplified, not checked against photos.
+- One country hosts a whole tournament, with the final at its biggest ground. A Test series is in one of the two countries. The old made-up pitches (`PITCHES`) are only for matches saved before this.
+- SA20 loads `match-fx.js` too but passes no ground, so it looks the same.
 
 ### Photos
 - `cricket/photos/` holds 132 local copies. `portraits.js` has each file, photographer, licence and source. Use only clearly free photos.

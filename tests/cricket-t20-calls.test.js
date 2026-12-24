@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const crypto = require("node:crypto");
 require("../cricket/engine.js");
 const E = globalThis.CricketEngine;
-const script = new vm.Script(["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n"));
+const script = new vm.Script(["sa20/phase1-core.js", "players.js", "grounds.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n"));
 const KEY = "cricket-t20-save-v1";
 
 function browser(saved, timers) {

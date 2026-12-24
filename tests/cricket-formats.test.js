@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 require("../cricket/engine.js");
 
-const source = ["sa20/phase1-core.js", "players.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n");
+const source = ["sa20/phase1-core.js", "players.js", "grounds.js", "engine.js", "play.js"].map((f) => fs.readFileSync("cricket/" + f, "utf8")).join("\n");
 function browser(path, seed = 0.5, saved = null) {
   const handlers = {};
   const store = new Map(saved ? Object.entries(saved) : []);

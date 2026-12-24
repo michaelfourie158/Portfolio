@@ -45,3 +45,6 @@ Put the zips and `people.csv` in one folder with these files, and the scorecards
 2. Put `sim.js` in a work folder W and the json in W/cs. From the repo: `node tests/tools/cricket-ratings/fit.js W t20 60 4 2` (matches, rounds, processes; ODI 24 4 2, Tests 14 4 4). It plays matches, compares, adjusts and writes `fit_<format>.json`; copy the numbers into `FORMATS`. Delete that file to start again from the engine's numbers.
 3. `python3 wear.py` gives `WEAR`.
 Real averages: T20 172 and 154; ODI 274 and 236; Tests 329, 299, 249 and 184.
+
+## Real grounds
+`python3 grounds.py` (reads every ball at the grounds in `ground_list.py`), `python3 grounds_fit.py` (each ground against what is normal for the format, years, stage, batting place and both teams; small samples are pulled towards normal by the measured match-to-match noise), then `python3 grounds_export.py > rows.txt`. Paste the rows into `ROWS` in `cricket/grounds.js`. T20 includes leagues. Needs 10 T20s, 6 ODIs or 4 Tests at a ground. The adding of grounds left average scores where they were, so `FORMATS` was not refitted.

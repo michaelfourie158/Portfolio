@@ -123,3 +123,5 @@ body.match-active:not(#_) .mx-confirm .mx-main:disabled{opacity:.5}
 @media(max-width:350px){.mx-vs{font-size:13px;letter-spacing:-.01em}}
 @media(max-width:420px){.mx-final.many{padding:0 8px;gap:5px}.mx-final.many b{font-size:18px}.mx-final.many strong{font-size:18px}}
 @media(max-width:380px){.mx-final.many{flex-direction:column;justify-content:center;align-items:flex-start;gap:2px}.mx-final.many b{font-size:15px}.mx-final.many strong{font-size:17px}}
+#matchContext i{font-style:normal}
+@media(max-width:899px){#matchContext .mx-wide{display:none}}
