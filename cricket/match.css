@@ -90,7 +90,7 @@ body.match-active:not(#_) .mx-ask h2{margin:0;color:var(--ink);font:italic 900 2
 .mx-options .mx-choice span{font-size:13px;line-height:1.2}
 .mx-options .mx-choice:last-child:nth-child(odd){grid-column:1/-1}
 /* SA20's "More" menu */
-body.match-active:not(#_) .match-menu{position:relative}
+body.match-active:not(#_) .match-menu{position:relative;z-index:25}
 body.match-active:not(#_) .match-menu-panel{z-index:20;border:0;border-radius:10px;background:var(--well);box-shadow:0 10px 30px #0009}
 body.match-active:not(#_) .match-menu-panel button{color:var(--ink)}
 
@@ -130,12 +130,15 @@ body.match-active:not(#_) .mx-card .log li{padding:5px 0;border:0;font-size:14px
 @media(max-width:360px){.mx-score{margin-inline:8px}.mx-team{padding:0 9px}.mx-runs{padding:0 8px;gap:6px}.mx-need{padding:0 8px}.mx-panel{padding-inline:9px}.mx-balls i{flex-basis:26px}}
 @media(max-height:520px) and (orientation:landscape){body.match-active:not(#_) main.wrap{grid-template:"ground score" auto "ground panel" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}.mx-panel{overflow:auto;align-content:start}}
 @media(min-width:900px) and (min-height:521px){
- body.match-active:not(#_) main.wrap{grid-template:"score card" auto "ground card" minmax(0,1fr) "panel card" auto/minmax(0,1.5fr) minmax(340px,1fr);gap:0 14px;padding:0 14px 14px}
+ body.match-active:not(#_) :is(main.wrap,.match-head){max-width:none}
+ body.match-active:not(#_) main.wrap{grid-template:"score card" auto "ground card" minmax(0,1fr) "panel card" auto/minmax(0,1fr) clamp(340px,33vw,600px);gap:0 14px;padding:0 14px 14px}
  .mx-score{margin-inline:0;margin-bottom:10px}
  body.match-active:not(#_) #matchFx{border-radius:10px 10px 0 0}
  .mx-panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 18px;border-radius:0 0 10px 10px}
  .mx-panel>:is(.mx-now){grid-row:1/span 3;align-content:start}
  .mx-panel:has(.completed-result){grid-template-columns:minmax(0,1fr)}
- .mx-card{display:block;padding:0;border-radius:10px}
+ /* Scrolls without a bar. The fade shows there is more below. */
+ .mx-card{display:block;padding:0 0 30px;border-radius:10px;scrollbar-width:none;-webkit-mask:linear-gradient(#000 calc(100% - 34px),#0000);mask:linear-gradient(#000 calc(100% - 34px),#0000)}
+ .mx-card::-webkit-scrollbar{display:none}
  .mx-close,#matchCard{display:none!important}
 }

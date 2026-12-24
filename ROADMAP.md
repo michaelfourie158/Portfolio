@@ -14,6 +14,8 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 ## Next step
 "A feel for each format", starting with T20 powerplay and death-over calls. See Handover notes.
 
+- **Built 24 December, waiting for Michael's go-ahead to publish** (branch `claude/cricket-match-clicks`): SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
+
 ## 1. Fix what was broken (published 23 December 2026)
 - [x] Tactics no longer win every match
 - [x] Drafted players can't also play against you
