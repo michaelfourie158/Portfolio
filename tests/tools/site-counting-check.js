@@ -52,6 +52,21 @@ const server = http.createServer((q, r) => {
     const n = c.google; await open(c, "/"); check(c.google === n, "and it stays off on the main site");
     await c.close();
   }
+  {
+    const events = (p) => p.evaluate(() => [...window.dataLayer].map((a) => [...a]).filter((a) => a[0] === "event").map((a) => [a[1], a[2]]));
+    const c = await visitor({ "site-google-counting": "yes" }), p = await open(c, "/");
+    await p.evaluate(() => { document.addEventListener("click", (e) => e.preventDefault()); for (const s of ["a[href*='CV.pdf']", ".project a[href*='github']", ".project .demo", "#contact a[href*='wa.me']", ".nav-links a"]) document.querySelector(s).click(); document.querySelector("#demo-close").click(); document.querySelector("#projects").scrollIntoView(); });
+    await p.waitForTimeout(2500);
+    const site = JSON.stringify(await events(p)); if (out) console.log(site);
+    for (const want of ['["cv_download"', '"project":"Flappy Bird","action":"code"', '"project":"Flappy Bird","action":"demo"', '"method":"whatsapp","place":"contact"', '["button_click"', '"section":"projects"']) check(site.includes(want), "main site sends " + want);
+    check(!/@|wa\.me|2779/.test(site), "no addresses or numbers in the events");
+    const g = await open(c, "/cricket/t20/"); await g.click("text=South Africa"); await g.waitForTimeout(500);
+    const cricket = JSON.stringify(await events(g)); if (out) console.log(cricket);
+    check(cricket.includes('["cricket_country",{"game":"t20","team":"South Africa"}]'), "T20 sends its game events");
+    await c.close();
+    const c2 = await visitor(), q = await open(c2, "/cricket/t20/"); await q.click("text=South Africa"); await q.waitForTimeout(300); await q.click("[data-ask=yes]"); await q.waitForTimeout(200);
+    check(!JSON.stringify(await events(q)).includes("cricket_country"), "nothing from before Allow is sent"); await c2.close();
+  }
   for (const [name, keys, init] of [["Don't count me here", { "cricket-stats-off": "1" }], ["Do Not Track", {}, () => Object.defineProperty(navigator, "doNotTrack", { value: "1" })]]) {
     const c = await visitor(keys); if (init) await c.addInitScript(init); const p = await open(c, "/");
     check(!c.google && !await p.$(".ask-count"), name + ": no question and no Google"); await c.close();

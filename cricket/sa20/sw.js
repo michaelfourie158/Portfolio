@@ -1,5 +1,5 @@
 /* Scoped SA20 Practice shell. Bump SHELL_VERSION and its matching asset URLs together. */
-const SHELL_VERSION='2027-73'
+const SHELL_VERSION='2027-74'
 const CACHE_PREFIX='sa20-practice-shell-'
 const CACHE_NAME=CACHE_PREFIX+SHELL_VERSION
 const BASE='/cricket/sa20/'
@@ -12,19 +12,19 @@ const ASSETS=Object.freeze([
  '/cricket/draft.css?v=2027-69',
  '/cricket/season.css?v=2027-72',
  '/cricket/sa20/screens.css?v=2027-71',
- '/cricket/stats.js?v=1',
+ '/cricket/stats.js?v=2',
  '/cricket/avatars.js?v=2027-69',
  '/cricket/match-fx.js?v=2027-72',
  '/cricket/fonts/barlow-latin-500-normal.woff2',
  '/cricket/fonts/barlow-latin-700-normal.woff2',
  '/cricket/fonts/barlow-condensed-latin-700-normal.woff2',
  '/cricket/fonts/barlow-condensed-latin-900-italic.woff2',
- '/cricket/sa20/game.css?v=2027-73',
+ '/cricket/sa20/game.css?v=2027-74',
  '/cricket/sa20/portraits.js?v=2027-60',
  '/cricket/sa20/phase1-core.js?v=2027-73',
  '/cricket/sa20/match5-core.js?v=2027-73',
  '/cricket/sa20/qr.js',
- '/cricket/sa20/game.js?v=2027-73',
+ '/cricket/sa20/game.js?v=2027-74',
  '/cricket/sa20/pwa.js?v=3',
  '/cricket/sa20/manifest.webmanifest',
  '/cricket/sa20/icon-180.png',
@@ -34,8 +34,8 @@ const ASSETS=Object.freeze([
  '/cricket/sa20/offline.css?v=1',
  '/cricket/sa20/offline-entry.js?v=1',
 ])
-const REQUIRED=['/cricket/draft.css?v=2027-69','/cricket/season.css?v=2027-72','/cricket/sa20/screens.css?v=2027-71','/cricket/look.css?v=2027-60','/cricket/avatars.css?v=2027-60','/cricket/match-fx.css?v=2027-69','/cricket/match.css?v=2027-62','/cricket/avatars.js?v=2027-69','/cricket/match-fx.js?v=2027-72','/cricket/sa20/game.css?v=2027-73','/cricket/sa20/portraits.js?v=2027-60','/cricket/sa20/game.js?v=2027-73','/cricket/sa20/phase1-core.js?v=2027-73','/cricket/sa20/match5-core.js?v=2027-73','/cricket/sa20/pwa.js?v=3']
-const TYPES={'/cricket/draft.css?v=2027-69':'text/css','/cricket/season.css?v=2027-72':'text/css','/cricket/sa20/screens.css?v=2027-71':'text/css','/cricket/look.css?v=2027-60':'text/css','/cricket/avatars.css?v=2027-60':'text/css','/cricket/match-fx.css?v=2027-69':'text/css','/cricket/match.css?v=2027-62':'text/css','/cricket/stats.js?v=1':'javascript','/cricket/avatars.js?v=2027-69':'javascript','/cricket/match-fx.js?v=2027-72':'javascript','/cricket/fonts/barlow-latin-500-normal.woff2':'font','/cricket/fonts/barlow-latin-700-normal.woff2':'font','/cricket/fonts/barlow-condensed-latin-700-normal.woff2':'font','/cricket/fonts/barlow-condensed-latin-900-italic.woff2':'font','/cricket/sa20/':'text/html','/cricket/sa20/game.css?v=2027-73':'text/css','/cricket/sa20/portraits.js?v=2027-60':'javascript','/cricket/sa20/phase1-core.js?v=2027-73':'javascript','/cricket/sa20/match5-core.js?v=2027-73':'javascript','/cricket/sa20/qr.js':'javascript','/cricket/sa20/game.js?v=2027-73':'javascript','/cricket/sa20/pwa.js?v=3':'javascript','/cricket/sa20/manifest.webmanifest':'json','/cricket/sa20/icon-180.png':'image/png','/cricket/sa20/icon-192.png':'image/png','/cricket/sa20/icon-512.png':'image/png','/cricket/sa20/offline.html':'text/html','/cricket/sa20/offline.css?v=1':'text/css','/cricket/sa20/offline-entry.js?v=1':'javascript'}
+const REQUIRED=['/cricket/draft.css?v=2027-69','/cricket/season.css?v=2027-72','/cricket/sa20/screens.css?v=2027-71','/cricket/look.css?v=2027-60','/cricket/avatars.css?v=2027-60','/cricket/match-fx.css?v=2027-69','/cricket/match.css?v=2027-62','/cricket/avatars.js?v=2027-69','/cricket/match-fx.js?v=2027-72','/cricket/sa20/game.css?v=2027-74','/cricket/sa20/portraits.js?v=2027-60','/cricket/sa20/game.js?v=2027-74','/cricket/sa20/phase1-core.js?v=2027-73','/cricket/sa20/match5-core.js?v=2027-73','/cricket/sa20/pwa.js?v=3']
+const TYPES={'/cricket/draft.css?v=2027-69':'text/css','/cricket/season.css?v=2027-72':'text/css','/cricket/sa20/screens.css?v=2027-71':'text/css','/cricket/look.css?v=2027-60':'text/css','/cricket/avatars.css?v=2027-60':'text/css','/cricket/match-fx.css?v=2027-69':'text/css','/cricket/match.css?v=2027-62':'text/css','/cricket/stats.js?v=2':'javascript','/cricket/avatars.js?v=2027-69':'javascript','/cricket/match-fx.js?v=2027-72':'javascript','/cricket/fonts/barlow-latin-500-normal.woff2':'font','/cricket/fonts/barlow-latin-700-normal.woff2':'font','/cricket/fonts/barlow-condensed-latin-700-normal.woff2':'font','/cricket/fonts/barlow-condensed-latin-900-italic.woff2':'font','/cricket/sa20/':'text/html','/cricket/sa20/game.css?v=2027-74':'text/css','/cricket/sa20/portraits.js?v=2027-60':'javascript','/cricket/sa20/phase1-core.js?v=2027-73':'javascript','/cricket/sa20/match5-core.js?v=2027-73':'javascript','/cricket/sa20/qr.js':'javascript','/cricket/sa20/game.js?v=2027-74':'javascript','/cricket/sa20/pwa.js?v=3':'javascript','/cricket/sa20/manifest.webmanifest':'json','/cricket/sa20/icon-180.png':'image/png','/cricket/sa20/icon-192.png':'image/png','/cricket/sa20/icon-512.png':'image/png','/cricket/sa20/offline.html':'text/html','/cricket/sa20/offline.css?v=1':'text/css','/cricket/sa20/offline-entry.js?v=1':'javascript'}
 const origin=self.location.origin
 const absolute=path=>new URL(path,origin).href
 const validResponse=response=>response&&response.ok&&response.type!=='opaque'&&(!response.url||new URL(response.url).origin===origin)

@@ -37,6 +37,41 @@
     const s = document.createElement("script");
     s.async = true; s.src = "https://www.googletagmanager.com/gtag/js?id=" + ID;
     document.head.append(s);
+    detail();
+  }
+
+  /* Detail, sent only while Google is on. Names of our own pages, projects and cricketers, never anything a visitor types. */
+  const page = location.pathname.replace(/index(\.html)?$/, ""), game = /^\/cricket\/(t20|odi|tests|sa20)\//.exec(page)?.[1] || (page.startsWith("/cricket") ? "home" : "");
+  const short = (v) => String(v).replace(/\s+/g, " ").trim().slice(0, 100);
+  function send(name, params) {
+    if (!loaded || window["ga-disable-" + ID]) return;
+    const p = {};
+    for (const [k, v] of Object.entries(params || {})) if (["string", "number", "boolean"].includes(typeof v)) p[k] = typeof v === "number" ? v : typeof v === "boolean" ? (v ? "yes" : "no") : short(v);
+    window.gtag("event", name, p);
+  }
+  // Every game event our own counts record (cricket/stats.js), as cricket_…; opening a page is already a page view.
+  const fromGame = ([name, props]) => { if (name !== "open") send("cricket_" + name, { game, ...props }); };
+  function detail() {
+    if (game) return;
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest?.("a,button"), href = el?.getAttribute("href") || "";
+      if (!el || el.closest(".ask-count")) return;
+      const place = area(el), project = el.closest(".project")?.querySelector("h3")?.textContent;
+      const method = /wa\.me/.test(href) ? "whatsapp" : href.startsWith("tel:") ? "phone" : href.startsWith("mailto:") ? "email" : /linkedin\.com/.test(href) ? "linkedin" : null;
+      if (method) send("contact_click", { method, place });
+      else if (/CV\.pdf/i.test(href)) send("cv_download", { place });
+      else if (project) send("project_click", { project, action: el.classList.contains("demo") ? "demo" : /github\.com/.test(href) ? "code" : "open" });
+      else send("button_click", { button: el.getAttribute("aria-label") || el.textContent, place });
+    }, true);
+    const seen = new Set(), io = new IntersectionObserver((list) => list.forEach((x) => {
+      if (!x.isIntersecting || seen.has(x.target)) return;
+      seen.add(x.target); io.unobserve(x.target); send("section_view", { section: area(x.target) });
+    }), { rootMargin: "-45% 0px -45% 0px" });
+    document.querySelectorAll("section:not(.ask-count)").forEach((x) => io.observe(x));
+  }
+  function area(el) {
+    const s = el.closest("section,header,footer,nav,.sticky-cta");
+    return !s ? "page" : s.id || (s.tagName === "SECTION" ? short(s.querySelector("h1,h2")?.textContent || "section") : s.className === "sticky-cta" ? "sticky bar" : s.tagName.toLowerCase());
   }
   function stop() {
     window["ga-disable-" + ID] = true;
@@ -68,9 +103,12 @@
   }
 
   window.SiteCounting = Object.freeze({ choice, set, blocked, stop: () => { close(); stop(); } });
+  // From here on, game events come straight through. Any that waited for this file are passed on after a yes, and dropped otherwise.
+  const waiting = Array.isArray(window.CricketCounts) ? window.CricketCounts : [];
+  window.CricketCounts = { push: (item) => { try { fromGame(item); } catch {} } };
   dispatchEvent(new Event("sitecounting"));
   if (blocked()) { stop(); return; }
-  if (choice() === "yes") load();
+  if (choice() === "yes") { load(); waiting.forEach((item) => window.CricketCounts.push(item)); }
   else if (choice() !== "no" && put(KEY + "-test", "1")) { try { localStorage.removeItem(KEY + "-test"); } catch {}
     if (document.body && document.readyState !== "loading") ask(); else addEventListener("DOMContentLoaded", ask);
   }

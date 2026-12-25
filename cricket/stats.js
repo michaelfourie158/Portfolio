@@ -91,6 +91,9 @@
   const track = safe((name, props) => {
     if (blocked() || queue.length >= MAX_QUEUE) return;
     current();
+    // The same event for Google Analytics, which only passes it on after a yes (/counting.js). Kept short until that file is ready.
+    const copy = root.CricketCounts ||= [];
+    if (!Array.isArray(copy) || copy.length < 50) copy.push([name, props]);
     queue.push(props ? { n: name, p: props } : { n: name });
     schedule();
   });
