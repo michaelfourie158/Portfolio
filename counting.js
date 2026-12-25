@@ -1,6 +1,6 @@
 /* Google Analytics for the main site and the cricket games. Nothing from Google loads until the visitor says yes.
  * The games' own anonymous counts are separate (cricket/stats.js). Its off switch, and "Don't count me here" on the
- * dashboard, turn this off too. See /cricket/privacy/. SiteCounting.choice(), .set(bool), .blocked(). */
+ * dashboard, turn this off too. Load it with async, never defer: a slow signal must not hold up a saved game. See /cricket/privacy/. SiteCounting.choice(), .set(bool), .blocked(). */
 (() => {
   // Shared with moneymzansi.co.za: in Google Analytics, filter on Hostname to see one site.
   const ID = "G-7626CQ4H69", HOSTS = ["michaelfourie.co.za", "www.michaelfourie.co.za"], KEY = "site-google-counting", OFF = "cricket-stats-off";
@@ -68,7 +68,10 @@
   }
 
   window.SiteCounting = Object.freeze({ choice, set, blocked, stop: () => { close(); stop(); } });
+  dispatchEvent(new Event("sitecounting"));
   if (blocked()) { stop(); return; }
   if (choice() === "yes") load();
-  else if (choice() !== "no" && put(KEY + "-test", "1")) { try { localStorage.removeItem(KEY + "-test"); } catch {} ask(); }
+  else if (choice() !== "no" && put(KEY + "-test", "1")) { try { localStorage.removeItem(KEY + "-test"); } catch {}
+    if (document.body && document.readyState !== "loading") ask(); else addEventListener("DOMContentLoaded", ask);
+  }
 })();

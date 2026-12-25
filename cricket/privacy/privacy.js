@@ -1,6 +1,8 @@
 // The on/off switches on the privacy note: our own counts, and Google Analytics.
 (() => {
-  const S = window.CricketStats, G = window.SiteCounting, $ = (id) => document.getElementById(id);
+  const S = window.CricketStats, $ = (id) => document.getElementById(id);
+  let G = window.SiteCounting;
+  addEventListener("sitecounting", () => { G = window.SiteCounting; render(); });
   function render() {
     if (S) {
       const signal = S.blocked() === "signal", on = S.on();
@@ -13,7 +15,7 @@
       $("gstate").textContent = why === "signal" ? "Your browser's privacy signal is on, so Google Analytics is off." : why === "off" ? "Off, because counting is off for this browser." : on ? "Google Analytics is on for this browser." : "Google Analytics is off for this browser.";
       $("gtoggle").textContent = on ? "Turn Google off" : "Allow Google";
       $("gtoggle").hidden = why === "signal" || why === "off";
-    } else $("gstate").textContent = "Google Analytics is blocked or could not load here.";
+    } else $("gstate").textContent = "Google Analytics is not loaded here.";
   }
   $("toggle").addEventListener("click", () => {
     S.setOn(!S.on());
