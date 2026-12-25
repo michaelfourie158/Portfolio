@@ -322,7 +322,7 @@
       pool: request.pool, picked, byId, rules,
       seed: request.seed >>> 0, round: request.round, rerollIndex: request.rerollIndex || 0,
       discarded: new Set(request.discarded || []), cooldowns: state.cooldowns || {}, seen: state.seen || {},
-      held: request.held || null,
+      held: request.held || null, finish: new Map(),
     };
   }
 
@@ -500,6 +500,26 @@
     };
   }
 
+  // Whether a legal XI is still possible after picking p. Remembered for the length of one offer, because many trial hands ask again.
+  function canStillFinish(ctx, p) {
+    const full = () => completionPossible(ctx.pool, [...ctx.picked, p], ctx.rules, [...ctx.discarded]);
+    const kind = [ctx.picked.length, !!p.local, p.role === 'WK', canBowl(p), rated(p)].join();
+    if (ctx.rules.ratingCap !== null && !ctx.rules.premiumMin && rated(p)) {
+      // Under a cap only the cost matters: if one player fits, so does any cheaper one of the same kind.
+      if (!ctx.finish.has(kind)) ctx.finish.set(kind, { fits: -Infinity, breaks: Infinity });
+      const known = ctx.finish.get(kind);
+      if (p.ov <= known.fits) return true;
+      if (p.ov >= known.breaks) return false;
+      const ok = full();
+      if (ok) known.fits = p.ov; else known.breaks = p.ov;
+      return ok;
+    }
+    // Otherwise two players of the same kind and rating always get the same answer.
+    const key = kind + ',' + p.ov;
+    if (!ctx.finish.has(key)) ctx.finish.set(key, full());
+    return ctx.finish.get(key);
+  }
+
   function produceRegular(request, theme, event, template, level, ctx, attempt) {
     const held = heldActual(request, ctx);
     const heldCount = held.cards.length + (held.mystery ? 1 : 0);
@@ -515,6 +535,8 @@
       if (fresh.length >= 5 - heldCount) base = fresh;
     }
     base = base.filter((p) => !held.ids.has(p.id));
+    // Under a rating cap, deal only from players who still leave a legal XI. Trying hands that break the cap used to fail every time late in a draft.
+    if (ctx.rules.ratingCap !== null) base = base.filter((p) => canStillFinish(workingCtx, p));
     if (base.length < 5 - heldCount) return null;
     const rngSeeded = rng(mix(ctx.seed, 'set', ctx.round, ctx.rerollIndex, attempt * 977 + level * 131));
     let best = null;
@@ -534,7 +556,7 @@
       if (!best || quality > best.quality) {
         // Only a hand that can still win the best-so-far slot pays for the
         // bounded completion check. Every exposed card is still verified.
-        if (!hand.every((p) => completionPossible(ctx.pool, [...workingCtx.picked, p], ctx.rules, [...ctx.discarded]))) continue;
+        if (!hand.every((p) => canStillFinish(workingCtx, p))) continue;
         best = { hand, metrics: m, quality, attempts: i + 1 };
       }
     }
@@ -551,6 +573,29 @@
       if (!completionPossible(ctx.pool, [...ctx.picked, mysteryPlayer], ctx.rules, [...ctx.discarded])) return null;
     }
     return { hand: best.hand, mystery, mysteryPlayer, metrics: best.metrics, attempts: best.attempts, template, heldMystery: held.mystery };
+  }
+
+  /*
+   * When no varied hand exists (this happened late in capped Tuesday drafts,
+   * and left the draft with nothing to pick), deal any players who still allow
+   * a legal XI, mixing roles where possible. Discarded players return only if
+   * nobody else fits.
+   */
+  function lastResort(ctx, theme, held) {
+    if (held) return null;
+    const discarded = [...ctx.discarded];
+    const legal = (blocked) => immediateCandidates(ctx.pool, ctx.picked, ctx.rules, (p) => !blocked.includes(p.id) && completionPossible(ctx.pool, [...ctx.picked, p], ctx.rules, blocked));
+    let left = legal(discarded);
+    if (!left.length && discarded.length) left = legal([]);
+    if (!left.length) return null;
+    left = shuffle(left, rng(mix(ctx.seed, 'last-resort', ctx.round, ctx.rerollIndex)));
+    const hand = [];
+    while (hand.length < 5 && left.length) {
+      const i = Math.max(0, left.findIndex((p) => !hand.some((x) => x.role === p.role)));
+      hand.push(left.splice(i, 1)[0]);
+    }
+    const template = templateByKey('balanced');
+    return { made: { hand, mystery: null, metrics: templateMetrics(hand, ctx, template), attempts: 1, template }, level: 4, template };
   }
 
   /*
@@ -581,6 +626,7 @@
           if (made) events.result = { made, level, template };
         }
       }
+      if (!events.result) events.result = lastResort(ctx, theme, !!request.held);
       if (!events.result) return { error: 'NO_LEGAL_HAND', message: 'No five-card hand could be built without weakening a hard rule. Your draft was not changed.' };
       return finaliseOffer(request, ctx, theme, null, events.result, false);
     }

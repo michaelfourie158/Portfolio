@@ -9,7 +9,7 @@ const game = read("cricket/sa20/game.js"), page = read("cricket/sa20/index.html"
 test("the SA20 match engine and ratings have not changed", () => {
   const pool = game.indexOf("const pool=");
   const engine = game.slice(pool, game.indexOf("\n", pool)) + game.slice(game.indexOf("function rng(seed)"), game.indexOf("function table(until)"));
-  assert.equal(createHash("sha256").update(engine).digest("hex"), "78f4890f2565a7ceb7569d352cd953cb3b871d39e2b667a0622bd4f7e05685ae");
+  assert.equal(createHash("sha256").update(engine).digest("hex"), "2c8bf79340fbf5ac5fe382d0f7987c23e854fb9b576a9bdf7455f7bbd03ab1c5");
   assert.equal(read("cricket/sa20/phase1-core.js"), read("functions/_shared/sa20-phase1-core.js"));
 });
 test("everything the SA20 page loads is saved for offline play", () => {

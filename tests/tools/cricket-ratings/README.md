@@ -55,3 +55,9 @@ Real averages: T20 172 and 154; ODI 274 and 236; Tests 329, 299, 249 and 184.
 ## How wickets fall, byes, catches and the follow-on
 `python3 wickets.py` writes `wickets.json` (into `HOW`, `BYES` and `MORE` in `cricket/engine.js`) and `catches.pkl`, catches a match in the field for each player. Those become `catching` in `cricket/players.js`: 100 is the average fielder, and short careers are pulled towards it. `python3 followon.py` gives how often captains enforce the follow-on (`enforces`).
 Real Super Overs average 11.3 runs; the game averages about 11. Run `fit.js` again after any change to who plays: full-strength sides had pushed T20 first innings from 172 to 182.
+
+## SA20 match rules (`cricket/sa20/match5-core.js`)
+
+- `sa20_ids.py` matches the SA20 pool to Cricsheet people. `sa20_rates.py` measures real SA20 balls since 2023 by stage of the innings: runs, wickets, wides, no-balls, byes and how batters got out.
+- `sa20_fit.js <sa20_rates.json> <seasons> <rounds>` tunes `FIT` until the game gives the same shares. `sa20_sides.js` runs seasons outside a page with the browser's code or the server's.
+- `match5-core.js` and its copy in `functions/_shared` must be identical, because the server replays Daily seasons.
