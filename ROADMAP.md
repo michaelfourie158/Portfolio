@@ -12,7 +12,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - Start new work on a fresh branch from `claude/cricket-real-grounds` (same as `main`, plus the latest notes).
 
 ## Next step
-Test draws and the photo fix are live. "Make it real" is live for T20, ODI and Tests. Next: the same for SA20, then Google Analytics (ask him to /compact first). Auto wins about 52% in T20 and ODI and 39% in Tests against full-strength sides. Scores vary less than real ones.
+Test draws and the photo fix are live. "Make it real" is live in all four games. Next: Google Analytics (ask him to /compact first, then for the Measurement ID). Auto wins about 52% in T20 and ODI and 39% in Tests against full-strength sides. Scores vary less than real ones.
 
 - **Published 24 December, checked on the live site**: SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
 
@@ -62,7 +62,8 @@ Test draws and the photo fix are live. "Make it real" is live for T20, ODI and T
 - [x] Tune scores to real ones, including a Test pitch that wears (published 24 December)
 - [x] Player photos on the season screens show the whole head and shoulders (published 24 December)
 - [x] Make it real, T20, ODI and Tests (published 25 December, checked on the live site): opponents always at full strength, other teams' matches played ball by ball with net run rate, six-ball Super Overs (every T20 tie, ODI knock-outs), real split of how wickets fall by format, spin or pace and stage, real catching rates, stumpings, byes, leg byes, runs on wides and no-balls, the follow-on. T20 and ODI run rates fitted again because full-strength sides had pushed T20 to 182
-- [ ] Make it real, SA20: pitch figures per ground are chosen by hand, no stumpings, run outs 10% (real 5%), no real match-ups or settling in. Needs a new engine version, and the same change in the server copy that replays Daily seasons
+- [x] Make it real, SA20 (published 25 December, match rules 5 in `cricket/sa20/match5-core.js` with an identical copy in `functions/_shared`). Real rates for runs, wickets, wides, no-balls and byes by stage, real ways of getting out with stumpings, real ground figures, match-ups and settling in. Seasons, friend links and Dailies from before keep rules 4. The Daily uses rules 5 from 28 December 2026. How much each tactic and the ratings formula count is still our own choice
+- [x] SA20 Daily with a rating limit (every Tuesday) got stuck around the seventh pick with no players to choose. Fixed 25 December in `phase1-core.js`, both copies
 - Stays a choice in every game: rating formulas and how much a tactic changes a ball. Records don't say what a captain was trying to do
 - [x] Test draws: rain, declarations and batting for the draw (published 24 December)
 - [x] Real grounds, with their own look (published 24 December)
