@@ -12,7 +12,7 @@ Status: `[x]` done, `[~]` in progress, `[ ]` to do. Update this file as you fini
 - Start new work on a fresh branch from `claude/cricket-real-grounds` (same as `main`, plus the latest notes).
 
 ## Next step
-Test draws and the photo fix are live. "Make it real" is live in all four games. Next: Google Analytics (ask him to /compact first, then for the Measurement ID). Auto wins about 52% in T20 and ODI and 39% in Tests against full-strength sides. Scores vary less than real ones.
+Test draws and the photo fix are live. "Make it real" is live in all four games. Google Analytics is built and waits for his go-ahead. Auto wins about 52% in T20 and ODI and 39% in Tests against full-strength sides. Scores vary less than real ones.
 
 - **Published 24 December, checked on the live site**: SA20 lost about half of all button presses in live matches, because redraws replaced the button between press and release, and each click restarted the wait for the next ball. Also: the match screen fills wide windows, the scorecard scrolls without a visible bar, and SA20's More menu sits above the scoreboard. Check with `node tests/tools/cricket-click-check.js`.
 
@@ -95,7 +95,7 @@ Test draws and the photo fix are live. "Make it real" is live in all four games.
 
 ## 6. Accounts and career mode (later, ideas only)
 Accounts come first, so a long career can't be lost with a cleared browser. Playing without an account must always work.
-- [ ] Google Analytics on the site (Michael asked 24 December; not started. Ask him to /compact first. Needs his measurement ID, a consent step and a privacy note change)
+- [~] Google Analytics on the main site and the games (built 25 December on `claude/google-analytics`, waiting for Michael's go-ahead to publish). `counting.js` asks first and loads nothing from Google until Allow. It shares the ID with moneymzansi.co.za at his request: filter on Hostname. Our own off switch and the dashboard's "Don't count me here" turn it off too. Not on the draft sites or the dashboard. Check with `node tests/tools/site-counting-check.js`
 - [ ] Set up a free Supabase database through its Claude connector, for the next features that need one (Michael's idea, 23 December)
 - [ ] Optional sign-up that saves progress and trophies across devices
 - [ ] Move saves already on the device into a new account

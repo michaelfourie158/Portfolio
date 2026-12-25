@@ -17,3 +17,6 @@ a:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .panel p a{display:inline-block;min-height:44px;line-height:44px}
 .switch{background:var(--night)}
 button{width:100%;min-height:52px;margin-bottom:6px;border:0;border-radius:10px;background:var(--gold);color:var(--gold-ink);box-shadow:0 6px 0 var(--gold-edge);font:var(--display);font-size:24px;cursor:pointer}
+
+.panel+.switch{margin-top:12px}
+.panel p a[href^="https"]{display:inline;line-height:inherit}
