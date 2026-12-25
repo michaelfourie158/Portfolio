@@ -33,7 +33,7 @@
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag("js", new Date());
-    window.gtag("config", ID, { page_location: address(), page_referrer: referrer(), allow_google_signals: false, allow_ad_personalization_signals: false, cookie_expires: 180 * 86400 });
+    window.gtag("config", ID, { page_location: address(), page_referrer: referrer(), allow_google_signals: false, allow_ad_personalization_signals: false });
     const s = document.createElement("script");
     s.async = true; s.src = "https://www.googletagmanager.com/gtag/js?id=" + ID;
     document.head.append(s);
